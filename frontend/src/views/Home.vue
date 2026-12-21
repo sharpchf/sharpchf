@@ -28,10 +28,12 @@
       </el-col>
       <el-col :span="12">
         <el-card shadow="never" header="检验结论占比" class="fill">
-          <div v-for="row in defects" :key="row.name" class="barline">
-            <span>{{ row.name || '未判定' }}</span>
-            <div class="track grow"><div class="bar sell" :style="{ width: pct(row.cnt, defectMax) }"></div></div>
-            <b>{{ row.cnt }}</b>
+          <div class="defect-list">
+            <div v-for="row in defects" :key="row.name" class="barline">
+              <span>{{ row.name || '未判定' }}</span>
+              <div class="track grow"><div class="bar sell tall" :style="{ width: pct(row.cnt, defectMax) }"></div></div>
+              <b>{{ row.cnt }}</b>
+            </div>
           </div>
         </el-card>
       </el-col>
@@ -40,7 +42,7 @@
       <el-col :span="8">
         <el-card shadow="never" header="供应商采购金额" class="fill">
           <el-table :data="supplierTop" border size="small">
-            <el-table-column prop="supplierCode" label="供应商编号" width="110" /><el-table-column prop="supplierName" label="供应商名称" /><el-table-column prop="amount" label="金额" />
+            <el-table-column prop="supplierCode" label="编号" width="64" /><el-table-column prop="supplierName" label="供应商名称" min-width="120" /><el-table-column prop="amount" label="金额" width="100" />
           </el-table>
         </el-card>
       </el-col>
@@ -54,7 +56,7 @@
       <el-col :span="8">
         <el-card shadow="never" header="未回款订单" class="fill">
           <el-table :data="unpaidOrders" border size="small">
-            <el-table-column prop="billNo" label="订单" /><el-table-column prop="customerCode" label="客户编码" width="100" /><el-table-column prop="customerName" label="客户名称" /><el-table-column prop="amount" label="金额" />
+            <el-table-column prop="billNo" label="订单" width="118" /><el-table-column prop="customerCode" label="编码" width="64" /><el-table-column prop="customerName" label="客户名称" min-width="120" /><el-table-column prop="amount" label="金额" width="88" />
           </el-table>
         </el-card>
       </el-col>
@@ -270,14 +272,17 @@ function pct(value, max) { return Math.max(2, Math.round(Number(value || 0) / ma
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .num { font-size: 22px; font-weight: 700; color: #14324f; margin-top: 6px; white-space: nowrap; overflow: hidden; line-height: 1.2; }
 .el-row { align-items: stretch; }
-.fill { height: 100%; }
+.fill { height: 100%; display: flex; flex-direction: column; }
+.fill :deep(.el-card__body) { flex: 1; }
 .barline, .trend { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.barline span, .month { width: 72px; flex: none; color: #52606d; font-size: 12px; }
+.barline span, .month { width: 88px; flex: none; color: #52606d; font-size: 12px; }
+.defect-list { height: 100%; min-height: 280px; display: flex; flex-direction: column; justify-content: space-evenly; }
+.bar.tall { height: 16px; }
 .tracks, .track { flex: 1; min-width: 0; }
 .track { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
 .track em, .barline b { flex: none; font-style: normal; font-weight: 600; color: #14324f; font-size: 12px; min-width: 72px; text-align: right; }
 .bar { height: 10px; border-radius: 4px; }
 .buy { background: #3b82c4; }
 .sell { background: #2f9e6b; }
-.fill :deep(.el-table .cell) { white-space: nowrap; }
+.fill :deep(.el-table .cell) { white-space: normal; line-height: 1.35; }
 </style>
