@@ -94,10 +94,10 @@ public class ExtSvc implements ApplicationRunner {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("arTotal", money("SELECT COALESCE(SUM(amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
         data.put("arReceived", money("SELECT COALESCE(SUM(settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
-        data.put("arOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status='OPEN'"));
+        data.put("arOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
         data.put("apTotal", money("SELECT COALESCE(SUM(amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
         data.put("apPaid", money("SELECT COALESCE(SUM(settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
-        data.put("apOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status='OPEN'"));
+        data.put("apOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
         data.put("overdueAr", db.list("SELECT partner_code, source_bill, amount-settled_amount AS open_amount, due_date FROM fi_ar_ap WHERE direction='AR' AND status='OPEN' AND due_date<? ORDER BY due_date", java.sql.Date.valueOf(Vals.today())));
         data.put("poCount", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("purchaseInAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WI' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
