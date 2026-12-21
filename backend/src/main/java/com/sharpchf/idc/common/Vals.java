@@ -146,7 +146,7 @@ public final class Vals {
         if (n < 1) {
             return 20;
         }
-        return Math.min(n, 200);
+        return Math.min(n, 100);
     }
 
     public static String orderDir(String v) {

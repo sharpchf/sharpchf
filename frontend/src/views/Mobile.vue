@@ -17,9 +17,10 @@
       <el-form-item label="工时"><el-input v-model="hours" /></el-form-item>
       <el-button type="primary" style="width: 100%" @click="report">提交报工</el-button>
     </el-form>
-    <el-table :data="rows" size="small" style="margin-top: 12px">
+    <el-table :data="pager.rows" size="small" style="margin-top: 12px">
       <el-table-column prop="reportNo" label="单号" /><el-table-column prop="goodQty" label="合格" width="70" />
     </el-table>
+    <PageBar :pager="pager" @change="pager.load" />
   </div>
 </template>
 
@@ -27,14 +28,17 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import PageBar from '../components/PageBar.vue'
+import { useServerPager } from '../pager'
 const account = ref('worker'); const password = ref('Init@2026'); const code = ref(''); const biz = ref(null)
-const goodQty = ref('1'); const badQty = ref('0'); const hours = ref('0.50'); const rows = ref([])
+const goodQty = ref('1'); const badQty = ref('0'); const hours = ref('0.50')
+const pager = useServerPager((pageNum, pageSize) => http.get(`/api/pr/work-report?orgCode=HQ&dateFrom=2026-01-01&pageNum=${pageNum}&pageSize=${pageSize}`))
 async function login() {
   try {
     const data = await http.post('/api/sys/auth/login', { account: account.value, password: password.value, client: 'MOBILE' })
     localStorage.setItem('token', data.token)
     ElMessage.success('已登录 ' + data.userName)
-    rows.value = (await http.get('/api/pr/work-report?orgCode=HQ&dateFrom=2026-01-01')).list
+    await pager.load()
   } catch (e) { ElMessage.error(e.message) }
 }
 async function scan() {
@@ -51,7 +55,7 @@ async function report() {
       workHours: hours.value, reportMode: 'SCAN', source: 'SITE'
     })
     ElMessage.success('累计合格 ' + data.accumulatedGoodQty)
-    rows.value = (await http.get('/api/pr/work-report?orgCode=HQ&dateFrom=2026-01-01')).list
+    await pager.load()
   } catch (e) { ElMessage.error(e.message) }
 }
 </script>

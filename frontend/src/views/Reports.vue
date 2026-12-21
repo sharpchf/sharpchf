@@ -1,21 +1,24 @@
 <template>
   <div class="page">
     <div class="toolbar">
-      <el-select v-model="kind" style="width: 240px" @change="load">
+      <el-select v-model="kind" style="width: 240px" @change="reload">
         <el-option v-for="item in kinds" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-button @click="load">查询</el-button>
+      <el-button @click="reload">查询</el-button>
       <el-button @click="print">打印</el-button>
     </div>
-    <el-table :data="rows" border>
+    <el-table :data="pager.rows" border>
       <el-table-column v-for="col in cols" :key="col" :prop="col" :label="labels[col] || col" />
     </el-table>
+    <PageBar :pager="pager" />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import http from '../api'
+import PageBar from '../components/PageBar.vue'
+import { useLocalPager } from '../pager'
 const kinds = [
   { id: 'purchase-detail', name: '采购明细表' },
   { id: 'supplier-supply', name: '供应商供货统计' },
@@ -45,6 +48,7 @@ const labels = {
 }
 const kind = ref('purchase-detail')
 const rows = ref([])
+const pager = useLocalPager(rows)
 const cols = computed(() => {
   if (!rows.value[0]) return []
   const keys = Object.keys(rows.value[0])
@@ -61,5 +65,6 @@ const cols = computed(() => {
 })
 onMounted(load)
 async function load() { rows.value = await http.get('/api/report/biz/' + kind.value) }
+async function reload() { pager.page = 1; await load() }
 function print() { window.print() }
 </script>

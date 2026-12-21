@@ -265,8 +265,8 @@ public class SystemSvc {
     @Transactional
     public void savePref(Map<String, Object> body) {
         int pageSize = body.get("pageSize") == null ? 20 : Vals.integer(body.get("pageSize"));
-        if (pageSize < 5 || pageSize > 100) {
-            throw BizException.of(10001, "每栏显示条数须在 5 到 100 之间");
+        if (pageSize != 20 && pageSize != 50 && pageSize != 100) {
+            throw BizException.of(10001, "每页条数只能是 20、50 或 100");
         }
         String columns = Vals.str(body, "columnsJson");
         String subscribe = Vals.str(body, "subscribe");

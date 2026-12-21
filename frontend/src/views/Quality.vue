@@ -2,21 +2,22 @@
   <div class="page">
     <el-tabs>
       <el-tab-pane label="检验标准">
-        <el-table :data="standards" border>
+        <el-table :data="standardPager.rows" border>
           <el-table-column prop="category" label="类别" /><el-table-column prop="materialCode" label="物料" />
           <el-table-column prop="itemName" label="项目" /><el-table-column prop="sampleRule" label="抽样" />
           <el-table-column prop="judgeStd" label="判定标准" />
         </el-table>
+        <PageBar :pager="standardPager" />
       </el-tab-pane>
       <el-tab-pane label="检验单">
         <div class="toolbar">
-          <el-select v-model="type" clearable placeholder="类型" style="width: 140px" @change="load">
+            <el-select v-model="type" clearable placeholder="类型" style="width: 140px" @change="reload">
             <el-option label="来料 IQ" value="IQ" /><el-option label="产品 PQ" value="PQ" />
             <el-option label="库存 SK" value="SK" /><el-option label="退货 RT" value="RT" /><el-option label="发货 OQ" value="OQ" />
           </el-select>
           <el-button type="primary" @click="createVisible = true">新建</el-button>
         </div>
-        <el-table :data="rows" border>
+        <el-table :data="rowPager.rows" border>
           <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="inspectType" label="类型" />
           <el-table-column prop="materialCode" label="物料" /><el-table-column prop="sourceBill" label="来源" />
           <el-table-column prop="conclusion" label="结论" /><el-table-column prop="status" label="状态" />
@@ -32,15 +33,17 @@
             </template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="rowPager" />
       </el-tab-pane>
       <el-tab-pane label="批号追溯">
         <div class="toolbar"><el-input v-model="batchNo" placeholder="批号" style="width: 200px" /><el-button type="primary" @click="trace">查询</el-button></div>
-        <el-table :data="flow" border>
+        <el-table :data="flowPager.rows" border>
           <el-table-column prop="occurredAt" label="时间" width="180" /><el-table-column prop="direction" label="方向" />
           <el-table-column prop="sourceBill" label="来源" /><el-table-column prop="destBill" label="去向" />
           <el-table-column prop="qty" label="数量" /><el-table-column prop="breakpointFlag" label="断点" />
           <el-table-column prop="remark" label="说明" />
         </el-table>
+        <PageBar :pager="flowPager" />
       </el-tab-pane>
       <el-tab-pane label="序列号追溯">
         <div class="toolbar"><el-input v-model="serialNo" placeholder="序列号" style="width: 200px" /><el-button type="primary" @click="traceSerial">查询</el-button></div>
@@ -50,10 +53,11 @@
           <el-descriptions-item label="位置">{{ serial.location }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ serial.status }}</el-descriptions-item>
         </el-descriptions>
-        <el-table :data="serialFlow" border style="margin-top: 12px">
+        <el-table :data="serialPager.rows" border style="margin-top: 12px">
           <el-table-column prop="occurredAt" label="时间" /><el-table-column prop="direction" label="方向" />
           <el-table-column prop="sourceBill" label="来源" /><el-table-column prop="destBill" label="去向" />
         </el-table>
+        <PageBar :pager="serialPager" />
       </el-tab-pane>
     </el-tabs>
     <el-dialog v-model="createVisible" title="检验单" width="480px">
@@ -73,7 +77,13 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import PageBar from '../components/PageBar.vue'
+import { useLocalPager } from '../pager'
 const standards = ref([]); const rows = ref([]); const flow = ref([]); const serialFlow = ref([]); const serial = ref(null)
+const standardPager = useLocalPager(standards)
+const rowPager = useLocalPager(rows)
+const flowPager = useLocalPager(flow)
+const serialPager = useLocalPager(serialFlow)
 const type = ref(''); const batchNo = ref(''); const serialNo = ref(''); const createVisible = ref(false)
 const form = reactive({ inspectType: 'SK', materialCode: 'A-204', batchNo: '', sourceBill: '', qty: '1' })
 onMounted(load)
@@ -81,6 +91,7 @@ async function load() {
   standards.value = await http.get('/api/qc/standards?orgCode=HQ')
   rows.value = await http.get('/api/qc/inspection?orgCode=HQ' + (type.value ? `&inspectType=${type.value}` : ''))
 }
+async function reload() { rowPager.page = 1; await load() }
 async function run(work) { try { await work(); ElMessage.success('已完成'); await load() } catch (e) { ElMessage.error(e.message) } }
 function judge(row, conclusion) { run(() => http.post(`/api/qc/inspection/${row.billNo}/conclusion`, { conclusion, reason: conclusion === 'REJECT' ? '不合格' : undefined })) }
 function auth(row) { run(() => http.post(`/api/qc/inspection/${row.billNo}/authorize`, { reason: '让步接收' })) }

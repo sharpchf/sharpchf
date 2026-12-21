@@ -58,26 +58,28 @@
       </el-col>
     </el-row>
     <el-card shadow="never" header="工序报工进度" style="margin-top: 12px">
-      <el-table :data="opProgress" border size="small">
+      <el-table :data="opPager.rows" border size="small">
         <el-table-column prop="billNo" label="工单" /><el-table-column prop="opNo" label="工序" />
-        <el-table-column prop="opName" label="名称" /><el-table-column prop="planQty" label="计划" /><el-table-column prop="goodQty" label="合格" />
+        <el-table-column prop="opName" label="名称" />        <el-table-column prop="planQty" label="计划" /><el-table-column prop="goodQty" label="合格" />
       </el-table>
+      <PageBar :pager="opPager" />
     </el-card>
     <el-card shadow="never" header="预警">
-      <el-table :data="warnings" border size="small">
+      <el-table :data="warningPager.rows" border size="small">
         <el-table-column prop="kind" label="类型" width="120" />
         <el-table-column prop="text" label="内容" />
       </el-table>
+      <PageBar :pager="warningPager" />
     </el-card>
     <el-tabs v-model="tab">
       <el-tab-pane label="待办任务" name="todo">
         <div class="toolbar">
-          <el-select v-model="todoStatus" clearable placeholder="状态" style="width: 140px" @change="loadTodo">
+          <el-select v-model="todoStatus" clearable placeholder="状态" style="width: 140px" @change="reloadTodo">
             <el-option label="待处理" value="OPEN" /><el-option label="已办" value="DONE" />
           </el-select>
-          <el-button @click="loadTodo">刷新</el-button>
+          <el-button @click="reloadTodo">刷新</el-button>
         </div>
-        <el-table :data="todos" border>
+        <el-table :data="todoPager.rows" border>
           <el-table-column prop="title" label="事项" />
           <el-table-column prop="billType" label="类型" width="100" />
           <el-table-column prop="billNo" label="单号" width="180" />
@@ -86,10 +88,11 @@
             <template #default="{ row }"><el-button link type="primary" @click="go(row)">打开</el-button></template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="todoPager" />
       </el-tab-pane>
       <el-tab-pane label="消息通知" name="msg">
-        <div class="toolbar"><el-input v-model="keyword" placeholder="检索" style="width: 220px" /><el-button @click="loadMsg">查询</el-button></div>
-        <el-table :data="messages" border>
+        <div class="toolbar"><el-input v-model="keyword" placeholder="检索" style="width: 220px" /><el-button @click="reloadMsg">查询</el-button></div>
+        <el-table :data="msgPager.rows" border>
           <el-table-column prop="title" label="标题" width="220" />
           <el-table-column prop="content" label="内容" />
           <el-table-column prop="readFlag" label="已读" width="80" />
@@ -97,6 +100,7 @@
             <template #default="{ row }"><el-button link @click="read(row)">标为已读</el-button></template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="msgPager" />
       </el-tab-pane>
       <el-tab-pane label="流程查看" name="flow">
         <div class="toolbar">
@@ -116,7 +120,11 @@
       </el-tab-pane>
       <el-tab-pane label="个人设置" name="pref">
         <el-form label-width="120px" style="max-width: 520px">
-          <el-form-item label="每页条数"><el-input-number v-model="pref.pageSize" :min="5" :max="100" /></el-form-item>
+          <el-form-item label="每页条数">
+            <el-select v-model="pref.pageSize" style="width: 120px">
+              <el-option :value="20" label="20" /><el-option :value="50" label="50" /><el-option :value="100" label="100" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="订阅范围"><el-input v-model="pref.subscribe" /></el-form-item>
           <el-form-item label="提醒方式">
             <el-select v-model="pref.remindMode"><el-option label="站内" value="SITE" /><el-option label="不提醒" value="NONE" /></el-select>
@@ -133,6 +141,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import PageBar from '../components/PageBar.vue'
+import { useLocalPager } from '../pager'
 
 const router = useRouter()
 const tab = ref('todo')
@@ -153,6 +163,10 @@ const supplierTop = ref([])
 const hotProducts = ref([])
 const unpaidOrders = ref([])
 const opProgress = ref([])
+const todoPager = useLocalPager(todos)
+const msgPager = useLocalPager(messages)
+const warningPager = useLocalPager(warnings)
+const opPager = useLocalPager(opProgress)
 let trendMax = 1
 let defectMax = 1
 const jump = { PO: '/pu', SO: '/sd', MO: '/pr', WI: '/wm', WO: '/wm', MI: '/wm', PI: '/wm', RI: '/wm', TF: '/wm', PD: '/wm', QC: '/qc', SK: '/fi', FK: '/fi' }
@@ -199,6 +213,7 @@ onMounted(async () => {
   ]
   const saved = await http.get('/api/sys/pref')
   Object.assign(pref, saved)
+  if (![20, 50, 100].includes(Number(pref.pageSize))) pref.pageSize = 20
   await loadTodo()
   await loadMsg()
 })
@@ -207,9 +222,11 @@ async function loadTodo() {
   const query = todoStatus.value ? `?status=${todoStatus.value}&dateFrom=2026-01-01` : '?dateFrom=2026-01-01'
   todos.value = await http.get('/api/info/todos' + query)
 }
+async function reloadTodo() { todoPager.page = 1; await loadTodo() }
 async function loadMsg() {
   messages.value = await http.get('/api/info/messages' + (keyword.value ? `?keyword=${encodeURIComponent(keyword.value)}` : ''))
 }
+async function reloadMsg() { msgPager.page = 1; await loadMsg() }
 async function read(row) {
   await http.post(`/api/info/messages/${row.id}/read`)
   ElMessage.success('已标记')

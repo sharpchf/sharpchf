@@ -3,7 +3,7 @@
     <el-tabs>
       <el-tab-pane label="生产订单">
         <div class="toolbar"><el-button type="primary" @click="visible = true">手工创建</el-button></div>
-        <el-table :data="orders" border>
+        <el-table :data="orderPager.rows" border>
           <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="productCode" label="产品" />
           <el-table-column prop="qty" label="数量" /><el-table-column prop="finishedQty" label="完工" />
           <el-table-column prop="inboundQty" label="已入库" /><el-table-column prop="status" label="状态" />
@@ -16,6 +16,7 @@
             </template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="orderPager" @change="orderPager.load" />
         <el-table v-if="ops.length" :data="ops" border style="margin-top: 12px">
           <el-table-column prop="opNo" label="工序" /><el-table-column prop="opName" label="名称" />
           <el-table-column prop="planQty" label="计划" /><el-table-column prop="goodQty" label="合格" />
@@ -23,17 +24,19 @@
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="工艺路线">
-        <el-table :data="routing" border>
+        <el-table :data="routingPager.rows" border>
           <el-table-column prop="productCode" label="产品" /><el-table-column prop="opNo" label="工序" />
           <el-table-column prop="opName" label="名称" /><el-table-column prop="stdHours" label="工时" />
         </el-table>
+        <PageBar :pager="routingPager" />
       </el-tab-pane>
       <el-tab-pane label="物料清单">
-        <el-table :data="boms" border>
+        <el-table :data="bomPager.rows" border>
           <el-table-column prop="parentCode" label="父项" /><el-table-column prop="childCode" label="子项" />
           <el-table-column prop="stdQty" label="用量" /><el-table-column prop="lossRate" label="损耗率" />
           <el-table-column prop="importBatch" label="导入批次" />
         </el-table>
+        <PageBar :pager="bomPager" />
         <p class="hint">发料数量 = 用量 ×（1 + 损耗率）× 订单数量。清单按同一产品全量替换导入。</p>
       </el-tab-pane>
     </el-tabs>
@@ -61,12 +64,17 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const orders = ref([]); const ops = ref([]); const boms = ref([]); const routing = ref([]); const visible = ref(false); const inVisible = ref(false)
+import PageBar from '../components/PageBar.vue'
+import { useLocalPager, useServerPager } from '../pager'
+const ops = ref([]); const boms = ref([]); const routing = ref([]); const visible = ref(false); const inVisible = ref(false)
+const routingPager = useLocalPager(routing)
+const bomPager = useLocalPager(boms)
+const orderPager = useServerPager((pageNum, pageSize) => http.get(`/api/pr/order?orgCode=HQ&dateFrom=2026-01-01&pageNum=${pageNum}&pageSize=${pageSize}`))
 const form = reactive({ productCode: 'A-204', qty: '2', startDate: '2026-12-21', endDate: '2026-12-25' })
 const inbound = reactive({ billNo: '', qty: '2', batchNo: '', serials: '' })
 onMounted(load)
 async function load() {
-  orders.value = (await http.get('/api/pr/order?orgCode=HQ&dateFrom=2026-01-01')).list
+  await orderPager.load()
   boms.value = await http.get('/api/md/boms?orgCode=HQ')
   routing.value = await http.get('/api/md/routing?productCode=A-204')
 }
