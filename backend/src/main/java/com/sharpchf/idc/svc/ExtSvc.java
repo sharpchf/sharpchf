@@ -83,6 +83,14 @@ public class ExtSvc implements ApplicationRunner {
         db.update("UPDATE md_material SET safety_stock=10, max_stock=200, ref_price=100 WHERE code='WL0003' AND safety_stock=0");
         backfillHistoryLogs();
         seedHistoryUsageLogs();
+        keepHistoryTimesInDay();
+    }
+
+    private void keepHistoryTimesInDay() {
+        String shift = "DATEADD('MINUTE', 480 + MOD(ABS(id), 720), CAST(CAST(created_at AS DATE) AS TIMESTAMP))";
+        String where = "created_at < TIMESTAMP '2026-12-21 00:00:00' AND (HOUR(created_at) < 8 OR HOUR(created_at) >= 20)";
+        db.update("UPDATE sys_log SET created_at=" + shift + " WHERE " + where);
+        db.update("UPDATE sys_login_log SET created_at=" + shift + " WHERE " + where);
     }
 
     private void backfillHistoryLogs() {
