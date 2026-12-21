@@ -2,11 +2,50 @@
   <div class="page">
     <el-tabs>
       <el-tab-pane label="用户与角色">
+        <h3>添加用户</h3>
+        <el-form inline>
+          <el-form-item label="账号"><el-input v-model="user.account" maxlength="32" /></el-form-item>
+          <el-form-item label="姓名"><el-input v-model="user.userName" /></el-form-item>
+          <el-form-item label="密码"><el-input v-model="user.password" type="password" show-password placeholder="至少 8 位，含字母和数字" /></el-form-item>
+          <el-form-item label="部门"><el-input v-model="user.deptCode" /></el-form-item>
+          <el-form-item label="数据范围">
+            <el-select v-model="user.dataScope" style="width: 120px">
+              <el-option label="本人" value="SELF" /><el-option label="本部门" value="DEPT" /><el-option label="全公司" value="COMPANY" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="角色">
+            <el-select v-model="user.roles" multiple style="width: 220px">
+              <el-option v-for="item in roles" :key="item.code" :label="item.name" :value="item.code" />
+            </el-select>
+          </el-form-item>
+          <el-button type="primary" @click="saveUser">保存用户</el-button>
+        </el-form>
         <el-table :data="users" border>
           <el-table-column prop="account" label="账号" /><el-table-column prop="userName" label="姓名" />
+          <el-table-column label="角色"><template #default="{ row }">{{ (row.roles || []).join('、') }}</template></el-table-column>
           <el-table-column prop="deptCode" label="部门" /><el-table-column prop="dataScope" label="数据范围" />
           <el-table-column prop="status" label="状态" />
-          <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link @click="unlock(row)">解锁</el-button></template></el-table-column>
+          <el-table-column label="操作" width="140">
+            <template #default="{ row }">
+              <el-button link @click="editUser(row)">编辑</el-button>
+              <el-button link @click="unlock(row)">解锁</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <h3>添加角色</h3>
+        <el-form inline>
+          <el-form-item label="编码"><el-input v-model="role.code" maxlength="32" /></el-form-item>
+          <el-form-item label="名称"><el-input v-model="role.name" /></el-form-item>
+          <el-form-item label="菜单">
+            <el-select v-model="role.menus" multiple style="width: 260px">
+              <el-option v-for="item in menus" :key="item.code" :label="item.name" :value="item.code" />
+            </el-select>
+          </el-form-item>
+          <el-button type="primary" @click="saveRole">保存角色</el-button>
+        </el-form>
+        <el-table :data="roles" border>
+          <el-table-column prop="code" label="编码" width="140" /><el-table-column prop="name" label="名称" width="160" />
+          <el-table-column label="菜单"><template #default="{ row }">{{ menuNames(row.menus) }}</template></el-table-column>
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="物料与仓库">
@@ -84,12 +123,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const users = ref([]); const materials = ref([]); const warehouses = ref([]); const params = ref([]); const logs = ref([])
+const users = ref([]); const roles = ref([]); const menus = ref([]); const materials = ref([]); const warehouses = ref([]); const params = ref([]); const logs = ref([])
 const depts = ref([]); const dicts = ref([]); const flows = ref([]); const loginLogs = ref([]); const backupFile = ref('')
 const dept = reactive({ code: '', name: '' })
 const dict = reactive({ dictType: 'MAT_CAT', code: '', name: '' })
+const user = reactive({ account: '', userName: '', password: '', deptCode: '', dataScope: 'DEPT', roles: [] })
+const role = reactive({ code: '', name: '', menus: ['home'] })
 onMounted(async () => {
-  users.value = await http.get('/api/sys/users?orgCode=HQ')
+  await loadUsers()
   materials.value = await http.get('/api/md/materials?orgCode=HQ')
   warehouses.value = await http.get('/api/md/warehouses?orgCode=HQ')
   params.value = await http.get('/api/sys/params')
@@ -99,6 +140,43 @@ onMounted(async () => {
   flows.value = await http.get('/api/sys/flows')
   loginLogs.value = await http.get('/api/sys/login-logs')
 })
+async function loadUsers() {
+  users.value = await http.get('/api/sys/users?orgCode=HQ')
+  roles.value = await http.get('/api/sys/roles')
+  menus.value = await http.get('/api/sys/menus')
+}
+function menuNames(codes) {
+  return (codes || []).map((code) => menus.value.find((item) => item.code === code)?.name || code).join('、')
+}
+function editUser(row) {
+  user.account = row.account
+  user.userName = row.userName
+  user.password = ''
+  user.deptCode = row.deptCode || ''
+  user.dataScope = row.dataScope
+  user.roles = [...(row.roles || [])]
+}
+async function saveUser() {
+  try {
+    await http.post('/api/sys/users', { ...user, password: user.password || undefined })
+    ElMessage.success('用户已保存')
+    user.account = ''
+    user.userName = ''
+    user.password = ''
+    user.roles = []
+    await loadUsers()
+  } catch (error) { ElMessage.error(error.message) }
+}
+async function saveRole() {
+  try {
+    await http.post('/api/sys/roles', role)
+    ElMessage.success('角色已保存')
+    role.code = ''
+    role.name = ''
+    role.menus = ['home']
+    await loadUsers()
+  } catch (error) { ElMessage.error(error.message) }
+}
 async function saveDept() { await http.post('/api/sys/depts', dept); depts.value = await http.get('/api/sys/depts'); ElMessage.success('已保存') }
 async function saveDict() { await http.post('/api/sys/dicts', dict); dicts.value = await http.get('/api/sys/dicts'); ElMessage.success('已保存') }
 async function saveFlow(row) { await http.put('/api/sys/flows', row); ElMessage.success('已保存') }

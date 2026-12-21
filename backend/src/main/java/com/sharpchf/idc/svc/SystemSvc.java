@@ -170,12 +170,13 @@ public class SystemSvc {
             throw BizException.of(10001, "数据范围只能是本人、本部门或全公司");
         }
         Map<String, Object> exists = db.one("SELECT id FROM sys_user WHERE account=?", account);
+        String raw = Vals.str(body, "password");
         if (exists == null) {
-            String salt = PasswordUtil.salt();
-            String raw = Vals.str(body, "password");
             if (raw == null) {
                 raw = "Init@2026";
             }
+            checkStrength(raw);
+            String salt = PasswordUtil.salt();
             db.update("""
                     INSERT INTO sys_user(id, account, password_hash, salt, user_name, dept_code, team_code, data_scope, status, fail_count, created_at, updated_at)
                     VALUES (?,?,?,?,?,?,?,?,'ENABLED',0,?,?)
@@ -183,15 +184,74 @@ public class SystemSvc {
         } else {
             db.update("UPDATE sys_user SET user_name=?, dept_code=?, team_code=?, data_scope=?, updated_at=? WHERE account=?",
                     name, Vals.str(body, "deptCode"), Vals.str(body, "teamCode"), scope, support.ts(), account);
+            if (raw != null) {
+                checkStrength(raw);
+                String salt = PasswordUtil.salt();
+                db.update("UPDATE sys_user SET password_hash=?, salt=?, fail_count=0, locked_until=NULL WHERE account=?",
+                        PasswordUtil.hash(salt, raw), salt, account);
+            }
         }
         if (body.get("roles") instanceof List<?> roles) {
             Map<String, Object> user = db.one("SELECT id FROM sys_user WHERE account=?", account);
             db.update("DELETE FROM sys_user_role WHERE user_id=?", Long.valueOf(String.valueOf(user.get("id"))));
             for (Object role : roles) {
-                db.update("INSERT INTO sys_user_role(user_id, role_code) VALUES (?,?)", Long.valueOf(String.valueOf(user.get("id"))), String.valueOf(role));
+                String code = String.valueOf(role);
+                if (db.one("SELECT code FROM sys_role WHERE code=?", code) == null) {
+                    throw BizException.of(10001, "角色不存在：" + code);
+                }
+                db.update("INSERT INTO sys_user_role(user_id, role_code) VALUES (?,?)", Long.valueOf(String.valueOf(user.get("id"))), code);
             }
         }
         support.log("系统", "保存用户", account, null, name);
+    }
+
+    public List<Map<String, Object>> users() {
+        Auth.require("ADMIN");
+        List<Map<String, Object>> rows = db.list("SELECT id, account, user_name, dept_code, team_code, data_scope, status, fail_count FROM sys_user ORDER BY account");
+        for (Map<String, Object> row : rows) {
+            List<String> roles = db.list("SELECT role_code FROM sys_user_role WHERE user_id=? ORDER BY role_code", Long.valueOf(String.valueOf(row.get("id"))))
+                    .stream().map(item -> String.valueOf(item.get("roleCode"))).toList();
+            row.put("roles", roles);
+        }
+        return rows;
+    }
+
+    public List<Map<String, Object>> roles() {
+        Auth.require("ADMIN");
+        List<Map<String, Object>> rows = db.list("SELECT code, name FROM sys_role ORDER BY code");
+        for (Map<String, Object> row : rows) {
+            List<String> menus = db.list("SELECT menu_code FROM sys_role_menu WHERE role_code=? ORDER BY menu_code", row.get("code"))
+                    .stream().map(item -> String.valueOf(item.get("menuCode"))).toList();
+            row.put("menus", menus);
+        }
+        return rows;
+    }
+
+    @Transactional
+    public Map<String, Object> saveRole(Map<String, Object> body) {
+        Auth.require("ADMIN");
+        String code = Vals.req(body, "code", "角色编码");
+        String name = Vals.req(body, "name", "角色名称");
+        if (!code.matches("[A-Za-z][A-Za-z0-9_]{1,31}")) {
+            throw BizException.of(10001, "角色编码须以字母开头，只能包含字母、数字和下划线");
+        }
+        if (db.one("SELECT code FROM sys_role WHERE code=?", code) == null) {
+            db.update("INSERT INTO sys_role(code, name) VALUES (?,?)", code, name);
+        } else {
+            db.update("UPDATE sys_role SET name=? WHERE code=?", name, code);
+        }
+        if (body.get("menus") instanceof List<?> menus) {
+            db.update("DELETE FROM sys_role_menu WHERE role_code=?", code);
+            for (Object menu : menus) {
+                String menuCode = String.valueOf(menu);
+                if (db.one("SELECT code FROM sys_menu WHERE code=?", menuCode) == null) {
+                    throw BizException.of(10001, "菜单不存在：" + menuCode);
+                }
+                db.update("INSERT INTO sys_role_menu(role_code, menu_code) VALUES (?,?)", code, menuCode);
+            }
+        }
+        support.log("系统", "保存角色", code, null, name);
+        return Map.of("code", code, "name", name);
     }
 
     public Map<String, Object> pref() {

@@ -78,7 +78,23 @@ public class IdcController {
     public ApiResult users(@RequestParam(required = false) String orgCode) {
         Auth.require("ADMIN");
         Vals.requireListScope(orgCode);
-        return ApiResult.ok(system.list("SELECT id, account, user_name, dept_code, team_code, data_scope, status, fail_count FROM sys_user ORDER BY account"));
+        return ApiResult.ok(system.users());
+    }
+
+    @GetMapping("/api/sys/roles")
+    public ApiResult roles() {
+        return ApiResult.ok(system.roles());
+    }
+
+    @PostMapping("/api/sys/roles")
+    public ApiResult saveRole(@RequestBody Map<String, Object> body) {
+        return ApiResult.ok(system.saveRole(body));
+    }
+
+    @GetMapping("/api/sys/menus")
+    public ApiResult menus() {
+        Auth.require("ADMIN");
+        return ApiResult.ok(system.list("SELECT code, name, path, sort_no FROM sys_menu ORDER BY sort_no"));
     }
 
     @PostMapping("/api/sys/users")
