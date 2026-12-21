@@ -16,11 +16,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 @Service
@@ -79,6 +82,7 @@ public class ExtSvc implements ApplicationRunner {
         db.update("UPDATE md_material SET safety_stock=50, max_stock=3000, ref_price=6 WHERE code='WL0002' AND safety_stock=0");
         db.update("UPDATE md_material SET safety_stock=10, max_stock=200, ref_price=100 WHERE code='WL0003' AND safety_stock=0");
         backfillHistoryLogs();
+        seedHistoryUsageLogs();
     }
 
     private void backfillHistoryLogs() {
@@ -110,6 +114,133 @@ public class ExtSvc implements ApplicationRunner {
             db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
                     ++seq[0], user, module, action, key, null, after, "", row.get("createdAt"));
         }
+    }
+
+    private void seedHistoryUsageLogs() {
+        if (db.one("SELECT param_key FROM sys_param WHERE param_key='history.logs.202606'") != null) {
+            return;
+        }
+        db.update("DELETE FROM sys_login_log WHERE created_at < TIMESTAMP '2026-12-21 00:00:00'");
+        db.update("DELETE FROM sys_log WHERE ip LIKE '10.8.%'");
+        List<Map<String, Object>> users = db.list(
+                "SELECT u.account, u.dept_code, r.role_code FROM sys_user u JOIN sys_user_role r ON r.user_id=u.id WHERE u.status='ENABLED' ORDER BY u.account");
+        if (users.isEmpty()) {
+            return;
+        }
+        Map<String, List<String>> bills = new LinkedHashMap<>();
+        bills.put("采购", billNos("SELECT bill_no FROM pu_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("销售", billNos("SELECT bill_no FROM sd_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("库存", billNos("SELECT bill_no FROM wm_bill WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("生产", billNos("SELECT bill_no FROM pr_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("报工", billNos("SELECT report_no AS bill_no FROM pr_work_report WHERE created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("质量", billNos("SELECT bill_no FROM qc_inspection WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("往来", billNos("SELECT bill_no FROM fi_payment WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        Random rnd = new Random(20260612L);
+        long seq = System.currentTimeMillis() * 1000L;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate day = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 12, 21);
+        String[] devices = {
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/128.0.0.0",
+                "Mozilla/5.0 (Linux; Android 13) Mobile Chrome/128.0.0.0"
+        };
+        while (!day.isAfter(end)) {
+            for (Map<String, Object> user : users) {
+                String account = String.valueOf(user.get("account"));
+                String role = String.valueOf(user.get("roleCode"));
+                if (!worksOn(day, role, rnd)) {
+                    continue;
+                }
+                String ip = historyIp(account);
+                String device = devices[Math.floorMod(account.hashCode(), devices.length)];
+                if ("REPORTER".equals(role)) {
+                    device = devices[2];
+                }
+                LocalDateTime loginAt = day.atTime(8 + rnd.nextInt(3), rnd.nextInt(60), rnd.nextInt(60));
+                if (loginAt.isAfter(now)) {
+                    continue;
+                }
+                if (rnd.nextInt(18) == 0) {
+                    db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,FALSE,?,?,?,?)",
+                            ++seq, account, ip, "密码错误", device, loginAt.minusMinutes(2 + rnd.nextInt(8)));
+                }
+                db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,TRUE,?,?,?,?)",
+                        ++seq, account, ip, "PC", device, loginAt);
+                int actions = 1 + rnd.nextInt(roleActions(role));
+                for (int i = 0; i < actions; i++) {
+                    String[] step = roleStep(role, rnd);
+                    String objectKey = pickBill(bills.get(step[0]), account, rnd);
+                    LocalDateTime actionAt = loginAt.plusMinutes(3L + rnd.nextInt(90) + i * 7L);
+                    if (actionAt.isAfter(now) || actionAt.toLocalDate().isAfter(day)) {
+                        actionAt = loginAt.plusMinutes(2L + i);
+                    }
+                    db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                            ++seq, account, step[0], step[1], objectKey, null, step[2], ip, actionAt);
+                }
+            }
+            day = day.plusDays(1);
+        }
+        db.update("INSERT INTO sys_param(param_key, param_value, remark) VALUES ('history.logs.202606','DONE','2026年6月至12月登录和使用日志')");
+    }
+
+    private List<String> billNos(String sql) {
+        List<String> out = new ArrayList<>();
+        for (Map<String, Object> row : db.list(sql)) {
+            if (row.get("billNo") != null) {
+                out.add(String.valueOf(row.get("billNo")));
+            }
+        }
+        return out;
+    }
+
+    private boolean worksOn(LocalDate day, String role, Random rnd) {
+        DayOfWeek week = day.getDayOfWeek();
+        if (week == DayOfWeek.SUNDAY) {
+            return ("REPORTER".equals(role) || "WAREHOUSE".equals(role) || "TEAM_LEAD".equals(role)) && rnd.nextInt(6) == 0;
+        }
+        if (week == DayOfWeek.SATURDAY) {
+            return ("REPORTER".equals(role) || "WAREHOUSE".equals(role) || "PRODUCER".equals(role) || "QC".equals(role) || "TEAM_LEAD".equals(role))
+                    && rnd.nextInt(3) == 0;
+        }
+        int chance = "MANAGER".equals(role) || "ADMIN".equals(role) ? 2 : 3;
+        return rnd.nextInt(5) < chance;
+    }
+
+    private int roleActions(String role) {
+        return switch (role) {
+            case "REPORTER", "WAREHOUSE", "QC" -> 4;
+            case "MANAGER" -> 2;
+            default -> 3;
+        };
+    }
+
+    private String[] roleStep(String role, Random rnd) {
+        String[][] steps = switch (role) {
+            case "PURCHASER" -> new String[][]{{"采购", "查询", "采购订单"}, {"采购", "提交", "提交采购订单"}, {"采购", "审核", "审核采购订单"}};
+            case "SALES" -> new String[][]{{"销售", "查询", "销售订单"}, {"销售", "提交", "提交销售订单"}, {"销售", "新增", "新增销售订单"}};
+            case "WAREHOUSE", "WH_LEAD" -> new String[][]{{"库存", "查询", "库存单据"}, {"库存", "审核", "审核出入库"}, {"库存", "提交", "提交出入库"}};
+            case "PRODUCER" -> new String[][]{{"生产", "查询", "生产工单"}, {"生产", "下达提交", "下达工单"}, {"生产", "新增", "新增工单"}};
+            case "TEAM_LEAD" -> new String[][]{{"生产", "查询", "班组工单"}, {"报工", "审核", "审核报工"}, {"报工", "提交", "班组报工"}};
+            case "REPORTER" -> new String[][]{{"报工", "提交", "工序报工"}, {"报工", "查询", "本人报工"}};
+            case "QC" -> new String[][]{{"质量", "查询", "检验单"}, {"质量", "判定", "检验判定"}, {"质量", "新建检验", "新建检验"}};
+            case "FINANCE" -> new String[][]{{"往来", "查询", "收付款"}, {"往来", "核销", "往来核销"}, {"往来", "新增收付款", "登记收付款"}};
+            case "MANAGER" -> new String[][]{{"报表", "查询", "经营报表"}, {"采购", "查询", "采购订单"}, {"销售", "查询", "销售订单"}, {"往来", "查询", "应收应付"}};
+            default -> new String[][]{{"系统", "查询", "用户与参数"}, {"档案", "查询", "基础档案"}, {"系统", "查询", "操作日志"}};
+        };
+        return steps[rnd.nextInt(steps.length)];
+    }
+
+    private String pickBill(List<String> bills, String account, Random rnd) {
+        if (bills == null || bills.isEmpty()) {
+            return account;
+        }
+        return bills.get(rnd.nextInt(bills.size()));
+    }
+
+    private String historyIp(String account) {
+        int n = Math.floorMod(account.hashCode(), 200) + 20;
+        return "10.8.1." + n;
     }
 
     private void seedDict(String type, String code, String name) {
@@ -546,7 +677,7 @@ public class ExtSvc implements ApplicationRunner {
 
     public List<Map<String, Object>> loginLogs() {
         Auth.require("ADMIN");
-        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY created_at DESC, id DESC LIMIT 100");
+        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY created_at DESC, id DESC");
     }
 
     public List<Map<String, Object>> flows() {
