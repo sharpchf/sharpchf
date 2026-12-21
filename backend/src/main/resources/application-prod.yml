@@ -1,0 +1,14 @@
+server:
+  address: 0.0.0.0
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:file:/opt/idc/data/idc;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+idc:
+  file-dir: /opt/idc/files
+  jwt-secret: ${IDC_JWT_SECRET:idc-prod-change-me}

@@ -1,0 +1,34 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: idc
+  datasource:
+    url: jdbc:h2:file:./data/idc;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  jackson:
+    time-zone: GMT+8
+    serialization:
+      write-dates-as-timestamps: false
+
+idc:
+  jwt-secret: idc-dev-secret-change-in-prod-2026
+  file-dir: ./data/files
+  token-hours: 8
+
+logging:
+  level:
+    root: INFO
+    com.sharpchf.idc: INFO

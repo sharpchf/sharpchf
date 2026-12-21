@@ -1,0 +1,14 @@
+[Unit]
+Description=综合指标数据中心系统
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/idc
+ExecStart=/usr/bin/java -jar /opt/idc/idc.jar --spring.profiles.active=prod
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
