@@ -20,13 +20,17 @@
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="供应商档案">
-        <div class="toolbar"><el-button type="primary" @click="supplierVisible = true">新增供应商</el-button><el-button @click="load">刷新</el-button></div>
+        <div class="toolbar"><el-button type="primary" @click="openSupplier()">新增供应商</el-button><el-button @click="load">刷新</el-button></div>
         <el-table :data="suppliers" border>
           <el-table-column prop="code" label="编码" width="120" /><el-table-column prop="name" label="名称" />
           <el-table-column prop="supplyScope" label="供货范围" /><el-table-column prop="settleMethod" label="结算方式" width="120" />
           <el-table-column prop="accountDays" label="账期" width="80" /><el-table-column prop="contactName" label="联系人" />
           <el-table-column prop="category" label="分类" /><el-table-column prop="grade" label="评级" />
-          <el-table-column prop="blacklist" label="黑名单" /><el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="黑名单" width="80"><template #default="{ row }">{{ row.blacklist ? '是' : '否' }}</template></el-table-column>
+          <el-table-column label="状态" width="90"><template #default="{ row }">{{ row.status === 'ENABLED' ? '启用' : '停用' }}</template></el-table-column>
+          <el-table-column label="操作" width="90">
+            <template #default="{ row }"><el-button link type="primary" @click="openSupplier(row)">修改</el-button></template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="采购订单">
@@ -69,9 +73,9 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="supplierVisible" title="供应商" width="520px">
+    <el-dialog v-model="supplierVisible" :title="supplierEditing ? '修改供应商' : '新增供应商'" width="520px">
       <el-form label-width="90px">
-        <el-form-item label="编码"><el-input v-model="supplier.code" /></el-form-item>
+        <el-form-item label="编码"><el-input v-model="supplier.code" :disabled="supplierEditing" /></el-form-item>
         <el-form-item label="名称"><el-input v-model="supplier.name" /></el-form-item>
         <el-form-item label="供货范围"><el-input v-model="supplier.supplyScope" /></el-form-item>
         <el-form-item label="结算方式"><el-input v-model="supplier.settleMethod" /></el-form-item>
@@ -82,6 +86,11 @@
         <el-form-item label="评级"><el-input v-model="supplier.grade" /></el-form-item>
         <el-form-item label="资质"><el-input v-model="supplier.qualifyNote" /></el-form-item>
         <el-form-item label="黑名单"><el-switch v-model="supplier.blacklist" /></el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="supplier.status" style="width: 160px">
+            <el-option label="启用" value="ENABLED" /><el-option label="停用" value="DISABLED" />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer><el-button type="primary" @click="saveSupplier">保存</el-button></template>
     </el-dialog>
@@ -120,6 +129,7 @@ const arrivals = ref([])
 const requests = ref([])
 const request = reactive({ materialCode: 'M-1045', qty: '10', needDate: '2026-12-28' })
 const supplierVisible = ref(false)
+const supplierEditing = ref(false)
 const orderVisible = ref(false)
 const priceVisible = ref(false)
 const supplier = reactive({ code: '', name: '', supplyScope: '', settleMethod: 'MONTH', accountDays: 30, contactName: '', phone: '', category: '', grade: '', qualifyNote: '', blacklist: false, status: 'ENABLED' })
@@ -156,7 +166,35 @@ async function toPo(row) {
 async function run(work) {
   try { await work(); ElMessage.success('已完成'); await load() } catch (error) { ElMessage.error(error.message) }
 }
-function saveSupplier() { run(() => http.post('/api/md/suppliers', supplier)); supplierVisible.value = false }
+function blankSupplier() {
+  return { code: '', name: '', supplyScope: '', settleMethod: 'MONTH', accountDays: 30, contactName: '', phone: '', category: '', grade: '', qualifyNote: '', blacklist: false, status: 'ENABLED' }
+}
+function openSupplier(row) {
+  supplierEditing.value = Boolean(row)
+  Object.assign(supplier, blankSupplier(), row ? {
+    code: row.code,
+    name: row.name || '',
+    supplyScope: row.supplyScope || '',
+    settleMethod: row.settleMethod || '',
+    accountDays: row.accountDays,
+    contactName: row.contactName || '',
+    phone: row.phone || '',
+    category: row.category || '',
+    grade: row.grade || '',
+    qualifyNote: row.qualifyNote || '',
+    blacklist: row.blacklist === true || row.blacklist === 'true',
+    status: row.status || 'ENABLED'
+  } : {})
+  supplierVisible.value = true
+}
+async function saveSupplier() {
+  try {
+    await http.post('/api/md/suppliers', { ...supplier, blacklist: Boolean(supplier.blacklist) })
+    ElMessage.success(supplierEditing.value ? '供应商已修改' : '供应商已保存')
+    supplierVisible.value = false
+    await load()
+  } catch (error) { ElMessage.error(error.message) }
+}
 function saveOrder() {
   run(() => http.post('/api/pu/order', {
     supplierCode: order.supplierCode, orderDate: order.orderDate, deliveryDate: order.deliveryDate, authReason: order.authReason || undefined,
