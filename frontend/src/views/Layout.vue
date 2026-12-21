@@ -11,6 +11,7 @@
         <span>{{ route.meta.title }}</span>
         <div>
           <span class="who">{{ userName }}</span>
+          <el-button link type="primary" @click="pwdVisible = true">修改密码</el-button>
           <el-button link @click="logout">退出</el-button>
         </div>
       </el-header>
@@ -18,17 +19,28 @@
         <router-view />
       </el-main>
     </el-container>
+    <el-dialog v-model="pwdVisible" title="修改密码" width="420px">
+      <el-form label-width="90px">
+        <el-form-item label="原密码"><el-input v-model="pwd.oldPassword" type="password" show-password /></el-form-item>
+        <el-form-item label="新密码"><el-input v-model="pwd.newPassword" type="password" show-password placeholder="至少 8 位，含字母和数字" /></el-form-item>
+        <el-form-item label="确认密码"><el-input v-model="pwd.confirm" type="password" show-password /></el-form-item>
+      </el-form>
+      <template #footer><el-button type="primary" @click="savePassword">保存</el-button></template>
+    </el-dialog>
   </el-container>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import http from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const userName = ref(localStorage.getItem('userName') || '')
+const pwdVisible = ref(false)
+const pwd = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const allowed = ref(['home', 'rp', 'pu', 'sd', 'wm', 'pr', 'qc', 'bc', 'fi', 'sys'])
 const all = [
   { code: 'home', name: '数据看板', path: '/home' },
@@ -58,6 +70,23 @@ onMounted(async () => {
 function logout() {
   localStorage.clear()
   router.push('/login')
+}
+
+async function savePassword() {
+  if (pwd.newPassword !== pwd.confirm) {
+    ElMessage.error('两次输入的新密码不一致')
+    return
+  }
+  try {
+    await http.post('/api/sys/password', { oldPassword: pwd.oldPassword, newPassword: pwd.newPassword })
+    ElMessage.success('密码已修改')
+    pwdVisible.value = false
+    pwd.oldPassword = ''
+    pwd.newPassword = ''
+    pwd.confirm = ''
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
 }
 </script>
 

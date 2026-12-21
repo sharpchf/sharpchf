@@ -71,6 +71,11 @@ public class IdcController {
     @GetMapping("/api/sys/me")
     public ApiResult me() { return ApiResult.ok(system.me()); }
 
+    @PostMapping("/api/sys/password")
+    public ApiResult changePassword(@RequestBody Map<String, Object> body) {
+        return ApiResult.ok(system.changePassword(body));
+    }
+
     @GetMapping("/api/sys/dict/{type}")
     public ApiResult dict(@PathVariable String type) { return ApiResult.ok(system.dict(type)); }
 

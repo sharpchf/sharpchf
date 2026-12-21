@@ -109,6 +109,26 @@ public class SystemSvc {
         return data;
     }
 
+    @Transactional
+    public Map<String, Object> changePassword(Map<String, Object> body) {
+        String oldPassword = Vals.req(body, "oldPassword", "原密码");
+        String newPassword = Vals.req(body, "newPassword", "新密码");
+        checkStrength(newPassword);
+        if (oldPassword.equals(newPassword)) {
+            throw BizException.of(10001, "新密码不能与原密码相同");
+        }
+        String account = Auth.get().account;
+        Map<String, Object> user = db.one("SELECT * FROM sys_user WHERE account=?", account);
+        if (user == null || !PasswordUtil.matches(String.valueOf(user.get("salt")), oldPassword, String.valueOf(user.get("passwordHash")))) {
+            throw BizException.of(10001, "原密码不正确");
+        }
+        String salt = PasswordUtil.salt();
+        db.update("UPDATE sys_user SET password_hash=?, salt=?, fail_count=0, locked_until=NULL, updated_at=? WHERE account=?",
+                PasswordUtil.hash(salt, newPassword), salt, support.ts(), account);
+        support.log("系统", "修改密码", account, null, "本人修改");
+        return Map.of("account", account, "changed", true);
+    }
+
     public Map<String, Object> me() {
         CurrentUser user = Auth.get();
         List<String> menus = new ArrayList<>();

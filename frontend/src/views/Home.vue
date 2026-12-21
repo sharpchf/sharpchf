@@ -3,7 +3,7 @@
     <div class="cards">
       <el-card v-for="card in cards" :key="card.key" shadow="never">
         <div class="hint">{{ card.label }}</div>
-        <div class="num">{{ card.value }}</div>
+        <div class="num" :ref="rememberNum">{{ card.value }}</div>
       </el-card>
     </div>
     <div class="toolbar">
@@ -137,7 +137,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
@@ -147,6 +147,8 @@ import { useLocalPager } from '../pager'
 const router = useRouter()
 const tab = ref('todo')
 const cards = ref([])
+const numEls = []
+let numObserver = null
 const todos = ref([])
 const messages = ref([])
 const flow = ref([])
@@ -171,6 +173,19 @@ let trendMax = 1
 let defectMax = 1
 const jump = { PO: '/pu', SO: '/sd', MO: '/pr', WI: '/wm', WO: '/wm', MI: '/wm', PI: '/wm', RI: '/wm', TF: '/wm', PD: '/wm', QC: '/qc', SK: '/fi', FK: '/fi' }
 
+function rememberNum(el) {
+  if (el && !numEls.includes(el)) numEls.push(el)
+}
+function fitNums() {
+  for (const el of numEls) {
+    el.style.fontSize = '22px'
+    let size = 22
+    while (el.scrollWidth > el.clientWidth && size > 12) {
+      size -= 1
+      el.style.fontSize = size + 'px'
+    }
+  }
+}
 onMounted(async () => {
   const data = await http.get('/api/info/dashboard')
   scope.value = data.scope
@@ -216,7 +231,13 @@ onMounted(async () => {
   if (![20, 50, 100].includes(Number(pref.pageSize))) pref.pageSize = 20
   await loadTodo()
   await loadMsg()
+  await nextTick()
+  fitNums()
+  numObserver = new ResizeObserver(fitNums)
+  const board = document.querySelector('.cards')
+  if (board) numObserver.observe(board)
 })
+onBeforeUnmount(() => { if (numObserver) numObserver.disconnect() })
 
 async function loadTodo() {
   const query = todoStatus.value ? `?status=${todoStatus.value}&dateFrom=2026-01-01` : '?dateFrom=2026-01-01'
@@ -246,7 +267,7 @@ function pie(value) { return Math.max(4, Math.round(Number(value || 0) / defectM
 
 <style scoped>
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-.num { font-size: 22px; font-weight: 700; color: #14324f; margin-top: 6px; word-break: break-all; }
+.num { font-size: 22px; font-weight: 700; color: #14324f; margin-top: 6px; white-space: nowrap; overflow: hidden; line-height: 1.2; }
 .barline { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .barline span { width: 72px; color: #52606d; font-size: 12px; }
 .bar { height: 10px; border-radius: 4px; }
