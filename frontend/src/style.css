@@ -1,0 +1,9 @@
+:root {
+  color: #1f2933;
+  font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f4f6f8;
+}
+body { margin: 0; }
+.page { display: flex; flex-direction: column; gap: 12px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hint { color: #52606d; font-size: 13px; }
