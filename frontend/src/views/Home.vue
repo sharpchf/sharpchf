@@ -39,28 +39,26 @@
       </el-col>
     </el-row>
     <el-row :gutter="12" style="margin-top: 12px">
-      <el-col :span="8">
+      <el-col :span="12">
         <el-card shadow="never" header="供应商采购金额" class="fill">
           <el-table :data="supplierTop" border size="small">
             <el-table-column prop="supplierCode" label="编号" width="64" /><el-table-column prop="supplierName" label="供应商名称" min-width="120" /><el-table-column prop="amount" label="金额" width="100" />
           </el-table>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :span="12">
         <el-card shadow="never" header="热销产品" class="fill">
           <el-table :data="hotProducts" border size="small">
             <el-table-column prop="materialCode" label="物料" /><el-table-column prop="qty" label="出库数量" />
           </el-table>
         </el-card>
       </el-col>
-      <el-col :span="8">
-        <el-card shadow="never" header="未回款订单" class="fill">
-          <el-table :data="unpaidOrders" border size="small">
-            <el-table-column prop="billNo" label="订单" width="118" /><el-table-column prop="customerCode" label="编码" width="64" /><el-table-column prop="customerName" label="客户名称" min-width="120" /><el-table-column prop="amount" label="金额" width="88" />
-          </el-table>
-        </el-card>
-      </el-col>
     </el-row>
+    <el-card shadow="never" header="未回款订单" style="margin-top: 12px">
+      <el-table :data="unpaidOrders" border size="small">
+        <el-table-column prop="billNo" label="订单" width="160" /><el-table-column prop="customerCode" label="客户编码" width="100" /><el-table-column prop="customerName" label="客户名称" /><el-table-column prop="amount" label="金额" width="120" />
+      </el-table>
+    </el-card>
     <el-card shadow="never" header="工序报工进度" style="margin-top: 12px">
       <el-table :data="opPager.rows" border size="small">
         <el-table-column prop="billNo" label="工单" /><el-table-column prop="opNo" label="工序" />
