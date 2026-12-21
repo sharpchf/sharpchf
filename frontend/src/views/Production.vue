@@ -22,6 +22,12 @@
           <el-table-column prop="opStatus" label="进度" />
         </el-table>
       </el-tab-pane>
+      <el-tab-pane label="工艺路线">
+        <el-table :data="routing" border>
+          <el-table-column prop="productCode" label="产品" /><el-table-column prop="opNo" label="工序" />
+          <el-table-column prop="opName" label="名称" /><el-table-column prop="stdHours" label="工时" />
+        </el-table>
+      </el-tab-pane>
       <el-tab-pane label="物料清单">
         <el-table :data="boms" border>
           <el-table-column prop="parentCode" label="父项" /><el-table-column prop="childCode" label="子项" />
@@ -55,13 +61,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const orders = ref([]); const ops = ref([]); const boms = ref([]); const visible = ref(false); const inVisible = ref(false)
+const orders = ref([]); const ops = ref([]); const boms = ref([]); const routing = ref([]); const visible = ref(false); const inVisible = ref(false)
 const form = reactive({ productCode: 'WL0003', qty: '2', startDate: '2026-12-21', endDate: '2026-12-25' })
 const inbound = reactive({ billNo: '', qty: '2', batchNo: 'FG-B', serials: '' })
 onMounted(load)
 async function load() {
   orders.value = (await http.get('/api/pr/order?orgCode=HQ&dateFrom=2026-01-01')).list
   boms.value = await http.get('/api/md/boms?orgCode=HQ')
+  routing.value = await http.get('/api/md/routing?productCode=WL0003')
 }
 async function run(work) { try { const data = await work(); ElMessage.success(data?.billNo || data?.orderNo || '已完成'); await load() } catch (e) { ElMessage.error(e.message) } }
 function create() {

@@ -32,7 +32,42 @@ public class SystemSvc {
     }
 
     @Transactional
-    public Map<String, Object> login(String account, String password, String client) {
+    public Map<String, Object> captcha() {
+        String id = java.util.UUID.randomUUID().toString().replace("-", "");
+        String code = String.valueOf(1000 + new java.util.Random().nextInt(9000));
+        db.update("INSERT INTO sys_captcha(id, code, expire_at) VALUES (?,?,?)", id, code, support.ts(Vals.now().plusMinutes(5)));
+        String svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='32'><rect width='96' height='32' fill='#eef3f7'/><text x='18' y='22' font-size='18' fill='#14324f'>" + code + "</text></svg>";
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("captchaId", id);
+        data.put("image", "data:image/svg+xml;base64," + java.util.Base64.getEncoder().encodeToString(svg.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return data;
+    }
+
+    public void checkCaptcha(Map<String, Object> body) {
+        if (!Boolean.TRUE.equals(body.get("requireCaptcha")) && !"true".equals(String.valueOf(body.get("requireCaptcha")))) {
+            return;
+        }
+        String id = Vals.req(body, "captchaId", "验证码");
+        String code = Vals.req(body, "captcha", "验证码");
+        Map<String, Object> row = db.one("SELECT * FROM sys_captcha WHERE id=?", id);
+        db.update("DELETE FROM sys_captcha WHERE id=?", id);
+        if (row == null || !code.equalsIgnoreCase(String.valueOf(row.get("code")))
+                || String.valueOf(row.get("expireAt")).compareTo(Vals.now().format(Vals.DT)) < 0) {
+            throw BizException.of(10001, "验证码错误或已过期");
+        }
+    }
+
+    public static void checkStrength(String password) {
+        if (password == null || password.length() < 8 || !password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
+            throw BizException.of(10001, "密码至少 8 位，且同时包含字母和数字");
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> login(Map<String, Object> body, String client, String device) {
+        checkCaptcha(body);
+        String account = Vals.str(body, "account");
+        String password = Vals.str(body, "password");
         if (account == null || account.length() < 4 || account.length() > 32) {
             throw BizException.of(10001, "登录账号长度须为 4 至 32");
         }
@@ -41,8 +76,8 @@ public class SystemSvc {
         }
         Map<String, Object> user = db.one("SELECT * FROM sys_user WHERE account=?", account);
         if (user == null || "DISABLED".equals(user.get("status"))) {
-            db.update("INSERT INTO sys_login_log(id, account, success, ip, message, created_at) VALUES (?,?,FALSE,?,?,?)",
-                    Ids.next(), account, Vals.ip(), "账号或密码错误", support.ts());
+            db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,FALSE,?,?,?,?)",
+                    Ids.next(), account, Vals.ip(), "账号或密码错误", device, support.ts());
             throw BizException.of(20001, "账号或密码错误");
         }
         if (user.get("lockedUntil") != null && String.valueOf(user.get("lockedUntil")).compareTo(Vals.now().format(Vals.DT)) > 0) {
@@ -52,16 +87,16 @@ public class SystemSvc {
             int fails = Vals.integer(user.get("failCount")) + 1;
             LocalDateTime until = fails >= 5 ? Vals.now().plusMinutes(30) : null;
             db.update("UPDATE sys_user SET fail_count=?, locked_until=? WHERE id=?", fails, until == null ? null : support.ts(until), Long.valueOf(String.valueOf(user.get("id"))));
-            db.update("INSERT INTO sys_login_log(id, account, success, ip, message, created_at) VALUES (?,?,FALSE,?,?,?)",
-                    Ids.next(), account, Vals.ip(), "密码错误", support.ts());
+            db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,FALSE,?,?,?,?)",
+                    Ids.next(), account, Vals.ip(), "密码错误", device, support.ts());
             if (fails >= 5) {
                 throw BizException.of(20004, "连续登录失败 5 次，账号已锁定 30 分钟");
             }
             throw BizException.of(20001, "账号或密码错误");
         }
         db.update("UPDATE sys_user SET fail_count=0, locked_until=NULL WHERE id=?", Long.valueOf(String.valueOf(user.get("id"))));
-        db.update("INSERT INTO sys_login_log(id, account, success, ip, message, created_at) VALUES (?,?,TRUE,?,?,?)",
-                Ids.next(), account, Vals.ip(), client, support.ts());
+        db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,TRUE,?,?,?,?)",
+                Ids.next(), account, Vals.ip(), client, device, support.ts());
         List<Map<String, Object>> roles = db.list("SELECT role_code FROM sys_user_role WHERE user_id=?", Long.valueOf(String.valueOf(user.get("id"))));
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("token", jwt.issue(account));

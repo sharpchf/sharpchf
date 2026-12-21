@@ -1,7 +1,7 @@
 <template>
   <el-container class="shell">
     <el-aside width="220px">
-      <div class="brand">综合指标数据中心系统</div>
+      <div class="brand">杭州零诺数据有限公司<br />综合数据中心系统</div>
       <el-menu :default-active="route.path" router background-color="#14324f" text-color="#d9e2ec" active-text-color="#ffffff">
         <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">{{ item.name }}</el-menu-item>
       </el-menu>
@@ -29,9 +29,10 @@ import http from '../api'
 const route = useRoute()
 const router = useRouter()
 const userName = ref(localStorage.getItem('userName') || '')
-const allowed = ref(['home', 'pu', 'sd', 'wm', 'pr', 'qc', 'bc', 'fi', 'sys'])
+const allowed = ref(['home', 'rp', 'pu', 'sd', 'wm', 'pr', 'qc', 'bc', 'fi', 'sys'])
 const all = [
-  { code: 'home', name: '信息中心', path: '/home' },
+  { code: 'home', name: '数据看板', path: '/home' },
+  { code: 'rp', name: '经营报表', path: '/rp' },
   { code: 'pu', name: '采购管理', path: '/pu' },
   { code: 'sd', name: '销售管理', path: '/sd' },
   { code: 'wm', name: '库存管理', path: '/wm' },

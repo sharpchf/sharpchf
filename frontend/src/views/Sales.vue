@@ -6,7 +6,27 @@
         <el-table :data="customers" border>
           <el-table-column prop="code" label="编码" /><el-table-column prop="name" label="名称" />
           <el-table-column prop="creditLimit" label="信用额度" /><el-table-column prop="accountDays" label="账期" />
-          <el-table-column prop="pricePolicy" label="价格政策" /><el-table-column prop="status" label="状态" />
+          <el-table-column prop="grade" label="等级" /><el-table-column prop="pricePolicy" label="价格政策" /><el-table-column prop="status" label="状态" />
+        </el-table>
+      </el-tab-pane>
+      <el-tab-pane label="销售报价">
+        <el-form inline>
+          <el-form-item label="客户"><el-input v-model="quote.customerCode" /></el-form-item>
+          <el-form-item label="物料"><el-input v-model="quote.materialCode" /></el-form-item>
+          <el-form-item label="数量"><el-input v-model="quote.qty" /></el-form-item>
+          <el-form-item label="单价"><el-input v-model="quote.price" /></el-form-item>
+          <el-button type="primary" @click="saveQuote">保存报价</el-button>
+        </el-form>
+        <el-table :data="quotes" border>
+          <el-table-column prop="billNo" label="报价号" /><el-table-column prop="customerCode" label="客户" />
+          <el-table-column prop="amount" label="含税金额" /><el-table-column prop="status" label="状态" /><el-table-column prop="soNo" label="订单" />
+          <el-table-column label="操作" width="220">
+            <template #default="{ row }">
+              <el-button link @click="quoteAct(row, 'SUBMIT')">提交</el-button>
+              <el-button link @click="quoteAct(row, 'AUDIT')">审核</el-button>
+              <el-button link @click="toSo(row)">转订单</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="销售订单">
@@ -53,6 +73,8 @@
         <el-form-item label="名称"><el-input v-model="customer.name" /></el-form-item>
         <el-form-item label="信用额度"><el-input v-model="customer.creditLimit" /></el-form-item>
         <el-form-item label="账期"><el-input v-model="customer.accountDays" /></el-form-item>
+        <el-form-item label="等级"><el-input v-model="customer.grade" /></el-form-item>
+        <el-form-item label="对账信息"><el-input v-model="customer.reconcileInfo" /></el-form-item>
       </el-form>
       <template #footer><el-button type="primary" @click="saveCustomer">保存</el-button></template>
     </el-dialog>
@@ -75,9 +97,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const customers = ref([]); const orders = ref([]); const prices = ref([])
+const customers = ref([]); const orders = ref([]); const prices = ref([]); const quotes = ref([])
+const quote = reactive({ customerCode: 'KH0001', materialCode: 'WL0003', qty: '2', price: '100.00' })
 const visible = ref(false); const orderVisible = ref(false)
-const customer = reactive({ code: '', name: '', creditLimit: '50000.00', accountDays: 30, settleMethod: 'MONTH', pricePolicy: 'STANDARD', contactName: '', phone: '', status: 'ENABLED' })
+const customer = reactive({ code: '', name: '', creditLimit: '50000.00', accountDays: 30, settleMethod: 'MONTH', pricePolicy: 'STANDARD', contactName: '', phone: '', grade: '', reconcileInfo: '', status: 'ENABLED' })
 const order = reactive({ customerCode: 'KH0001', orderDate: '2026-12-21', deliveryDate: '2026-12-30', materialCode: 'WL0003', qty: '2', price: '100', authReason: '' })
 const out = reactive({ orderNo: '', qty: '2', serials: 'SN0001,SN0002' })
 const ret = reactive({ sourceBill: '', lineNo: 1, qty: '1' })
@@ -86,6 +109,22 @@ async function load() {
   customers.value = await http.get('/api/md/customers?orgCode=HQ')
   orders.value = (await http.get('/api/sd/order?orgCode=HQ&dateFrom=2026-01-01&dateTo=2026-12-31')).list
   prices.value = (await http.get('/api/md/prices?orgCode=HQ')).filter((row) => row.targetType !== 'SUPPLIER')
+  quotes.value = await http.get('/api/sd/quote')
+}
+async function saveQuote() {
+  try {
+    await http.post('/api/sd/quote', { customerCode: quote.customerCode, quoteDate: '2026-12-21', items: [{ materialCode: quote.materialCode, qty: quote.qty, price: quote.price }] })
+    ElMessage.success('报价已保存'); await load()
+  } catch (error) { ElMessage.error(error.message) }
+}
+async function quoteAct(row, action) {
+  try { await http.post(`/api/sd/quote/${row.billNo}/action`, { action }); ElMessage.success('已处理'); await load() } catch (error) { ElMessage.error(error.message) }
+}
+async function toSo(row) {
+  try {
+    const data = await http.post(`/api/sd/quote/${row.billNo}/order`, { orderDate: '2026-12-21', deliveryDate: '2026-12-30' })
+    ElMessage.success('已转订单 ' + data.orderNo); await load()
+  } catch (error) { ElMessage.error(error.message) }
 }
 async function run(work) { try { const data = await work(); ElMessage.success(typeof data === 'string' ? data : '已完成'); await load(); return data } catch (e) { ElMessage.error(e.message) } }
 function saveCustomer() { run(() => http.post('/api/md/customers', customer)); visible.value = false }

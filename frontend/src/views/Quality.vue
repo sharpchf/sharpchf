@@ -25,6 +25,10 @@
               <el-button link @click="judge(row, 'PASS')">合格</el-button>
               <el-button link @click="judge(row, 'REJECT')">不合格</el-button>
               <el-button link @click="auth(row)">让步授权</el-button>
+              <el-button link @click="dispose(row, 'REVIEW')">评审</el-button>
+              <el-button link @click="dispose(row, 'REWORK')">返工</el-button>
+              <el-button link @click="dispose(row, 'RETURN')">退货</el-button>
+              <el-button link @click="dispose(row, 'SCRAP')">报废</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -80,6 +84,7 @@ async function load() {
 async function run(work) { try { await work(); ElMessage.success('已完成'); await load() } catch (e) { ElMessage.error(e.message) } }
 function judge(row, conclusion) { run(() => http.post(`/api/qc/inspection/${row.billNo}/conclusion`, { conclusion, reason: conclusion === 'REJECT' ? '不合格' : undefined })) }
 function auth(row) { run(() => http.post(`/api/qc/inspection/${row.billNo}/authorize`, { reason: '让步接收' })) }
+function dispose(row, action) { run(() => http.post(`/api/qc/inspection/${row.billNo}/dispose`, { action, reason: action })) }
 function create() { run(() => http.post('/api/qc/inspection', form)); createVisible.value = false }
 async function trace() {
   const data = await http.get('/api/qc/trace?batchNo=' + batchNo.value)

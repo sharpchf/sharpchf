@@ -210,6 +210,9 @@ public class SupportSvc {
         if (row == null || !"ENABLED".equals(row.get("status"))) {
             throw BizException.of(10001, "供应商不存在或已停用：" + code);
         }
+        if (SupportSvc.flag(row.get("blacklist"))) {
+            throw BizException.of(10001, "供应商已列入黑名单：" + code);
+        }
         return row;
     }
 

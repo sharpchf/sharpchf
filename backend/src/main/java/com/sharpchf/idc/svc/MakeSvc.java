@@ -301,6 +301,10 @@ public class MakeSvc {
                 throw BizException.of(10001, "批量报工明细合计必须等于表头合格数与不合格数");
             }
         }
+        Map<String, Object> prev = db.one("SELECT good_qty FROM pr_order_op WHERE bill_no=? AND op_no<? ORDER BY op_no DESC LIMIT 1", orderNo, opNo);
+        if (prev != null && Vals.dec(op.get("goodQty")).add(Vals.dec(op.get("badQty"))).add(good).add(bad).compareTo(Vals.dec(prev.get("goodQty"))) > 0) {
+            throw BizException.of(30011, "上道工序尚未完成，本工序可报数量不能超过上道合格数");
+        }
         BigDecimal cap = Vals.dec(op.get("planQty")).multiply(BigDecimal.ONE.add(Vals.dec(order.get("overReportRate")))).setScale(4, RoundingMode.HALF_UP);
         BigDecimal accumulated = Vals.dec(op.get("goodQty"));
         if (accumulated.add(good).compareTo(cap) > 0) {
@@ -320,10 +324,10 @@ public class MakeSvc {
         }
         String reportNo = support.nextNo("BG");
         db.update("""
-                INSERT INTO pr_work_report(id, report_no, order_no, op_no, good_qty, bad_qty, work_hours, worker_code, team_code, report_mode, source_type, status, created_by, created_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?)
+                INSERT INTO pr_work_report(id, report_no, order_no, op_no, good_qty, bad_qty, work_hours, worker_code, team_code, report_mode, source_type, status, audit_status, remark, created_by, created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED','PENDING',?,?,?)
                 """, Ids.next(), reportNo, orderNo, opNo, good, bad, hours, worker, user.team == null ? Vals.str(body, "teamCode") : user.team,
-                mode, source, user.account, support.ts());
+                mode, source, Vals.str(body, "remark"), user.account, support.ts());
         if (body.get("items") instanceof List<?> list) {
             int n = 1;
             for (Object o : list) {

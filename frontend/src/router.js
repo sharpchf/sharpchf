@@ -11,6 +11,7 @@ import Work from './views/Work.vue'
 import Mobile from './views/Mobile.vue'
 import Finance from './views/Finance.vue'
 import System from './views/System.vue'
+import Reports from './views/Reports.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -22,7 +23,8 @@ const router = createRouter({
       component: Layout,
       redirect: '/home',
       children: [
-        { path: 'home', component: Home, meta: { title: '信息中心' } },
+        { path: 'home', component: Home, meta: { title: '数据看板' } },
+        { path: 'rp', component: Reports, meta: { title: '经营报表' } },
         { path: 'pu', component: Purchase, meta: { title: '采购管理' } },
         { path: 'sd', component: Sales, meta: { title: '销售管理' } },
         { path: 'wm', component: Stock, meta: { title: '库存管理' } },

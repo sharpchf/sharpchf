@@ -644,3 +644,115 @@ CREATE TABLE IF NOT EXISTS sys_change_log (
   operator_account VARCHAR(32),
   created_at TIMESTAMP NOT NULL
 );
+
+ALTER TABLE sys_login_log ADD COLUMN IF NOT EXISTS device VARCHAR(256);
+ALTER TABLE md_supplier ADD COLUMN IF NOT EXISTS category VARCHAR(32);
+ALTER TABLE md_supplier ADD COLUMN IF NOT EXISTS grade VARCHAR(16);
+ALTER TABLE md_supplier ADD COLUMN IF NOT EXISTS blacklist BOOLEAN DEFAULT FALSE NOT NULL;
+ALTER TABLE md_supplier ADD COLUMN IF NOT EXISTS qualify_note VARCHAR(256);
+ALTER TABLE md_customer ADD COLUMN IF NOT EXISTS grade VARCHAR(16);
+ALTER TABLE md_customer ADD COLUMN IF NOT EXISTS reconcile_info VARCHAR(256);
+ALTER TABLE md_material ADD COLUMN IF NOT EXISTS safety_stock DECIMAL(18,4) DEFAULT 0 NOT NULL;
+ALTER TABLE md_material ADD COLUMN IF NOT EXISTS max_stock DECIMAL(18,4) DEFAULT 0 NOT NULL;
+ALTER TABLE md_material ADD COLUMN IF NOT EXISTS ref_price DECIMAL(18,6);
+ALTER TABLE pr_work_report ADD COLUMN IF NOT EXISTS remark VARCHAR(200);
+ALTER TABLE pr_work_report ADD COLUMN IF NOT EXISTS audit_status VARCHAR(16) DEFAULT 'PENDING' NOT NULL;
+
+CREATE TABLE IF NOT EXISTS sys_captcha (
+  id VARCHAR(40) PRIMARY KEY,
+  code VARCHAR(8) NOT NULL,
+  expire_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sys_pwd_reset (
+  id BIGINT PRIMARY KEY,
+  account VARCHAR(32) NOT NULL,
+  reset_code VARCHAR(16) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS md_location (
+  id BIGINT PRIMARY KEY,
+  warehouse_code VARCHAR(32) NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  UNIQUE (warehouse_code, code)
+);
+
+CREATE TABLE IF NOT EXISTS md_routing (
+  id BIGINT PRIMARY KEY,
+  product_code VARCHAR(32) NOT NULL,
+  op_no VARCHAR(16) NOT NULL,
+  op_name VARCHAR(64) NOT NULL,
+  UNIQUE (product_code, op_no)
+);
+
+CREATE TABLE IF NOT EXISTS pu_request (
+  id BIGINT PRIMARY KEY,
+  bill_no VARCHAR(32) NOT NULL UNIQUE,
+  dept_code VARCHAR(32),
+  need_date DATE,
+  status VARCHAR(16) NOT NULL,
+  remark VARCHAR(200),
+  po_no VARCHAR(32),
+  created_by VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pu_request_d (
+  id BIGINT PRIMARY KEY,
+  bill_no VARCHAR(32) NOT NULL,
+  line_no INT NOT NULL,
+  material_code VARCHAR(32) NOT NULL,
+  qty DECIMAL(18,4) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sd_quote (
+  id BIGINT PRIMARY KEY,
+  bill_no VARCHAR(32) NOT NULL UNIQUE,
+  customer_code VARCHAR(32) NOT NULL,
+  quote_date DATE NOT NULL,
+  valid_to DATE,
+  amount DECIMAL(18,2) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  so_no VARCHAR(32),
+  created_by VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sd_quote_d (
+  id BIGINT PRIMARY KEY,
+  bill_no VARCHAR(32) NOT NULL,
+  line_no INT NOT NULL,
+  material_code VARCHAR(32) NOT NULL,
+  qty DECIMAL(18,4) NOT NULL,
+  price DECIMAL(18,6) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qc_disposition (
+  id BIGINT PRIMARY KEY,
+  inspection_no VARCHAR(32) NOT NULL,
+  action_name VARCHAR(16) NOT NULL,
+  reason VARCHAR(200),
+  created_by VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fi_pay_plan (
+  id BIGINT PRIMARY KEY,
+  bill_no VARCHAR(32),
+  partner_code VARCHAR(32) NOT NULL,
+  direction VARCHAR(8) NOT NULL,
+  source_bill VARCHAR(32),
+  plan_date DATE NOT NULL,
+  amount DECIMAL(18,2) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  remark VARCHAR(200),
+  created_by VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);
+
+ALTER TABLE fi_pay_plan ADD COLUMN IF NOT EXISTS bill_no VARCHAR(32);
+ALTER TABLE fi_pay_plan ADD COLUMN IF NOT EXISTS source_bill VARCHAR(32);

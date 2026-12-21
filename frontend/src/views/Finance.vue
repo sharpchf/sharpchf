@@ -35,6 +35,22 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+      <el-tab-pane label="收付款计划">
+        <el-form inline>
+          <el-form-item label="方向"><el-select v-model="plan.direction" style="width: 100px"><el-option label="应收" value="AR" /><el-option label="应付" value="AP" /></el-select></el-form-item>
+          <el-form-item label="往来"><el-input v-model="plan.partnerCode" /></el-form-item>
+          <el-form-item label="来源单"><el-input v-model="plan.sourceBill" /></el-form-item>
+          <el-form-item label="日期"><el-date-picker v-model="plan.planDate" value-format="YYYY-MM-DD" /></el-form-item>
+          <el-form-item label="金额"><el-input v-model="plan.amount" /></el-form-item>
+          <el-button type="primary" @click="savePlan">保存计划</el-button>
+        </el-form>
+        <el-table :data="plans" border>
+          <el-table-column prop="billNo" label="计划号" /><el-table-column prop="direction" label="方向" />
+          <el-table-column prop="partnerCode" label="往来" /><el-table-column prop="sourceBill" label="来源单" />
+          <el-table-column prop="planDate" label="计划日" /><el-table-column prop="amount" label="金额" />
+          <el-table-column prop="overdue" label="超期" />
+        </el-table>
+      </el-tab-pane>
       <el-tab-pane label="结算对账">
         <el-form inline>
           <el-form-item label="往来单位"><el-input v-model="partner" /></el-form-item>
@@ -64,10 +80,18 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const araps = ref([]); const payments = ref([]); const ages = ref([]); const sheet = ref(null)
+const araps = ref([]); const payments = ref([]); const ages = ref([]); const sheet = ref(null); const plans = ref([])
+const plan = reactive({ direction: 'AR', partnerCode: 'KH0001', sourceBill: '', planDate: '2026-12-31', amount: '100.00' })
 const direction = ref(''); const partner = ref('KH0001')
 const pay = reactive({ direction: 'IN', partnerCode: 'KH0001', amount: '100.00', payDate: '2026-12-21', settleMethod: 'CASH' })
-onMounted(async () => { await loadAr(); await loadPay() })
+onMounted(async () => { await loadAr(); await loadPay(); plans.value = await http.get('/api/fi/pay-plan') })
+async function savePlan() {
+  try {
+    await http.post('/api/fi/pay-plan', plan)
+    ElMessage.success('计划已保存')
+    plans.value = await http.get('/api/fi/pay-plan')
+  } catch (error) { ElMessage.error(error.message) }
+}
 async function loadAr() { araps.value = await http.get('/api/fi/arap?orgCode=HQ' + (direction.value ? `&direction=${direction.value}` : '')) }
 async function loadPay() { payments.value = await http.get('/api/fi/payment?orgCode=HQ') }
 async function run(work) { try { await work(); ElMessage.success('已完成'); await loadAr(); await loadPay() } catch (e) { ElMessage.error(e.message) } }

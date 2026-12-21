@@ -60,12 +60,12 @@ public class IdcController {
 
     @GetMapping("/api/health")
     public ApiResult health() {
-        return ApiResult.ok(Map.of("name", "综合指标数据中心系统", "status", "UP"));
+        return ApiResult.ok(Map.of("name", "综合数据中心系统", "company", "杭州零诺数据有限公司", "status", "UP"));
     }
 
     @PostMapping("/api/sys/auth/login")
     public ApiResult login(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        return ApiResult.ok(system.login(Vals.str(body, "account"), Vals.str(body, "password"), Vals.client(body, request)));
+        return ApiResult.ok(system.login(body, Vals.client(body, request), request.getHeader("User-Agent")));
     }
 
     @GetMapping("/api/sys/me")
@@ -809,9 +809,9 @@ public class IdcController {
 
     private List<String> masterFields(String kind) {
         return switch (kind) {
-            case "materials" -> List.of("name", "spec", "unit_code", "category", "batch_flag", "serial_flag", "inspect_flag", "default_wh", "over_receive_rate", "status");
-            case "suppliers" -> List.of("name", "supply_scope", "settle_method", "account_days", "contact_name", "phone", "status");
-            case "customers" -> List.of("name", "credit_limit", "account_days", "settle_method", "price_policy", "contact_name", "phone", "status");
+            case "materials" -> List.of("name", "spec", "unit_code", "category", "batch_flag", "serial_flag", "inspect_flag", "default_wh", "over_receive_rate", "safety_stock", "max_stock", "ref_price", "status");
+            case "suppliers" -> List.of("name", "supply_scope", "settle_method", "account_days", "contact_name", "phone", "category", "grade", "blacklist", "qualify_note", "status");
+            case "customers" -> List.of("name", "credit_limit", "account_days", "settle_method", "price_policy", "contact_name", "phone", "grade", "reconcile_info", "status");
             case "warehouses" -> List.of("name", "wh_type", "manager_name", "status");
             default -> List.of();
         };

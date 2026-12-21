@@ -162,7 +162,7 @@ public class WebConfig implements WebMvcConfigurer {
             @Override
             public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) {
                 String uri = request.getRequestURI();
-                if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || uri.startsWith("/files/") || uri.equals("/api/sys/auth/login") || uri.equals("/api/health")) {
+                if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || uri.startsWith("/files/") || uri.equals("/api/sys/auth/login") || uri.equals("/api/sys/auth/captcha") || uri.equals("/api/sys/auth/forgot") || uri.equals("/api/sys/auth/reset") || uri.equals("/api/health")) {
                     return true;
                 }
                 if (!uri.startsWith("/api/")) {

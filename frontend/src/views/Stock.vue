@@ -56,6 +56,16 @@
           <el-table-column prop="lockedQty" label="锁定" /><el-table-column prop="availableQty" label="可用" />
         </el-table>
       </el-tab-pane>
+      <el-tab-pane label="库位与预警">
+        <el-table :data="locations" border>
+          <el-table-column prop="warehouseCode" label="仓库" /><el-table-column prop="code" label="库位" /><el-table-column prop="name" label="名称" />
+        </el-table>
+        <el-table :data="warnings" border style="margin-top: 12px">
+          <el-table-column prop="materialCode" label="物料" /><el-table-column prop="materialName" label="名称" />
+          <el-table-column prop="onHand" label="现存" /><el-table-column prop="safetyStock" label="安全库存" />
+          <el-table-column prop="maxStock" label="上限" /><el-table-column prop="warning" label="预警" />
+        </el-table>
+      </el-tab-pane>
       <el-tab-pane label="收发明细">
         <div class="toolbar">
           <el-date-picker v-model="period" type="daterange" value-format="YYYY-MM-DD" />
@@ -91,11 +101,21 @@ import { ElMessage } from 'element-plus'
 import http from '../api'
 const types = ['WI', 'WO', 'MI', 'PI', 'RI', 'TF', 'PD']
 const bills = ref([]); const lines = ref([]); const balances = ref([]); const ledgers = ref([]); const sums = ref([])
+const locations = ref([]); const warnings = ref([])
 const billType = ref(''); const period = ref(['2026-12-01', '2026-12-31'])
 const q = reactive({ material: 'WL0003', wh: 'CP01' })
 const tf = reactive({ from: 'RM01', to: 'CP01', material: 'WL0002', batch: 'RM-B', qty: '1' })
 const pd = reactive({ wh: 'RM01', material: 'WL0002', batch: 'RM-B', qty: '800' })
-onMounted(loadBills)
+onMounted(async () => {
+  await loadBills()
+  locations.value = await http.get('/api/wm/location')
+  const warn = await http.get('/api/wm/warnings')
+  warnings.value = [
+    ...(warn.lowStock || []).map((row) => ({ ...row, materialName: row.name, warning: '低于安全库存' })),
+    ...(warn.overStock || []).map((row) => ({ ...row, materialName: row.name, warning: '超过库存上限' })),
+    ...(warn.staleStock || []).map((row) => ({ ...row, materialName: row.materialCode, warning: '呆滞物料' }))
+  ]
+})
 async function loadBills() {
   const type = billType.value ? `&billType=${billType.value}` : ''
   bills.value = (await http.get(`/api/wm/bill?orgCode=HQ&dateFrom=2026-01-01&dateTo=2026-12-31${type}`)).list

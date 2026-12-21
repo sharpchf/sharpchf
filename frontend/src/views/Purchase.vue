@@ -1,13 +1,32 @@
 <template>
   <div class="page">
     <el-tabs>
+      <el-tab-pane label="采购申请">
+        <el-form inline>
+          <el-form-item label="物料"><el-input v-model="request.materialCode" /></el-form-item>
+          <el-form-item label="数量"><el-input v-model="request.qty" /></el-form-item>
+          <el-form-item label="需求日"><el-date-picker v-model="request.needDate" value-format="YYYY-MM-DD" /></el-form-item>
+          <el-button type="primary" @click="saveRequest">保存申请</el-button>
+        </el-form>
+        <el-table :data="requests" border>
+          <el-table-column prop="billNo" label="申请号" /><el-table-column prop="status" label="状态" /><el-table-column prop="poNo" label="订单" />
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <el-button link @click="requestAct(row, 'SUBMIT')">提交</el-button>
+              <el-button link @click="requestAct(row, 'AUDIT')">审核</el-button>
+              <el-button link @click="toPo(row)">生成订单</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
       <el-tab-pane label="供应商档案">
         <div class="toolbar"><el-button type="primary" @click="supplierVisible = true">新增供应商</el-button><el-button @click="load">刷新</el-button></div>
         <el-table :data="suppliers" border>
           <el-table-column prop="code" label="编码" width="120" /><el-table-column prop="name" label="名称" />
           <el-table-column prop="supplyScope" label="供货范围" /><el-table-column prop="settleMethod" label="结算方式" width="120" />
           <el-table-column prop="accountDays" label="账期" width="80" /><el-table-column prop="contactName" label="联系人" />
-          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column prop="category" label="分类" /><el-table-column prop="grade" label="评级" />
+          <el-table-column prop="blacklist" label="黑名单" /><el-table-column prop="status" label="状态" width="100" />
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="采购订单">
@@ -59,6 +78,10 @@
         <el-form-item label="账期"><el-input v-model="supplier.accountDays" /></el-form-item>
         <el-form-item label="联系人"><el-input v-model="supplier.contactName" /></el-form-item>
         <el-form-item label="电话"><el-input v-model="supplier.phone" /></el-form-item>
+        <el-form-item label="分类"><el-input v-model="supplier.category" /></el-form-item>
+        <el-form-item label="评级"><el-input v-model="supplier.grade" /></el-form-item>
+        <el-form-item label="资质"><el-input v-model="supplier.qualifyNote" /></el-form-item>
+        <el-form-item label="黑名单"><el-switch v-model="supplier.blacklist" /></el-form-item>
       </el-form>
       <template #footer><el-button type="primary" @click="saveSupplier">保存</el-button></template>
     </el-dialog>
@@ -94,10 +117,12 @@ const suppliers = ref([])
 const orders = ref([])
 const prices = ref([])
 const arrivals = ref([])
+const requests = ref([])
+const request = reactive({ materialCode: 'WL0001', qty: '10', needDate: '2026-12-28' })
 const supplierVisible = ref(false)
 const orderVisible = ref(false)
 const priceVisible = ref(false)
-const supplier = reactive({ code: '', name: '', supplyScope: '', settleMethod: 'MONTH', accountDays: 30, contactName: '', phone: '', status: 'ENABLED' })
+const supplier = reactive({ code: '', name: '', supplyScope: '', settleMethod: 'MONTH', accountDays: 30, contactName: '', phone: '', category: '', grade: '', qualifyNote: '', blacklist: false, status: 'ENABLED' })
 const order = reactive({ supplierCode: 'GYS0001', orderDate: '2026-12-21', deliveryDate: '2026-12-28', materialCode: 'WL0001', qty: '10', price: '10', authReason: '' })
 const price = reactive({ targetCode: 'GYS0001', materialCode: 'WL0001', agreePrice: '10' })
 const arrival = reactive({ poNo: '', lineNo: 1, qty: '10', batchNo: 'RM-C' })
@@ -109,6 +134,24 @@ async function load() {
   orders.value = page.list
   prices.value = (await http.get('/api/md/prices?orgCode=HQ')).filter((row) => row.targetType === 'SUPPLIER')
   arrivals.value = await http.get('/api/pu/arrival?orgCode=HQ&dateFrom=2026-01-01')
+  requests.value = await http.get('/api/pu/request')
+}
+async function saveRequest() {
+  try {
+    await http.post('/api/pu/request', { needDate: request.needDate, items: [{ materialCode: request.materialCode, qty: request.qty }] })
+    ElMessage.success('申请已保存')
+    await load()
+  } catch (error) { ElMessage.error(error.message) }
+}
+async function requestAct(row, action) {
+  try { await http.post(`/api/pu/request/${row.billNo}/action`, { action }); ElMessage.success('已处理'); await load() } catch (error) { ElMessage.error(error.message) }
+}
+async function toPo(row) {
+  try {
+    const data = await http.post(`/api/pu/request/${row.billNo}/order`, { supplierCode: 'GYS0001', orderDate: '2026-12-21', deliveryDate: '2026-12-28' })
+    ElMessage.success('已生成订单 ' + data.orderNo)
+    await load()
+  } catch (error) { ElMessage.error(error.message) }
 }
 async function run(work) {
   try { await work(); ElMessage.success('已完成'); await load() } catch (error) { ElMessage.error(error.message) }
