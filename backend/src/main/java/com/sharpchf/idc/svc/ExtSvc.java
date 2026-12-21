@@ -78,6 +78,38 @@ public class ExtSvc implements ApplicationRunner {
         db.update("UPDATE md_material SET safety_stock=100, max_stock=5000, ref_price=10 WHERE code='WL0001' AND safety_stock=0");
         db.update("UPDATE md_material SET safety_stock=50, max_stock=3000, ref_price=6 WHERE code='WL0002' AND safety_stock=0");
         db.update("UPDATE md_material SET safety_stock=10, max_stock=200, ref_price=100 WHERE code='WL0003' AND safety_stock=0");
+        backfillHistoryLogs();
+    }
+
+    private void backfillHistoryLogs() {
+        long[] seq = {System.currentTimeMillis() * 1000L};
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, remark AS after_text FROM pu_request", "采购", "申请");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM pu_order WHERE deleted=FALSE", "采购", "新增");
+        backfillLogs(seq, "SELECT arrival_no AS object_key, created_by, created_at, po_no AS after_text FROM pu_arrival", "采购", "到货");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM sd_quote", "销售", "报价");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM sd_order WHERE deleted=FALSE", "销售", "新增");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, bill_type AS after_text FROM wm_bill WHERE deleted=FALSE", "库存", "新增");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, qty AS after_text FROM pr_order WHERE deleted=FALSE", "生产", "新增");
+        backfillLogs(seq, "SELECT report_no AS object_key, created_by, created_at, good_qty AS after_text FROM pr_work_report", "报工", "提交");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, conclusion AS after_text FROM qc_inspection WHERE deleted=FALSE", "质量", "新建检验");
+        backfillLogs(seq, "SELECT inspection_no AS object_key, created_by, created_at, action_name AS after_text FROM qc_disposition", "质量", "不合格处置");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM fi_payment WHERE deleted=FALSE", "往来", "新增收付款");
+    }
+
+    private void backfillLogs(long[] seq, String sql, String module, String action) {
+        for (Map<String, Object> row : db.list(sql)) {
+            String key = row.get("objectKey") == null ? "" : String.valueOf(row.get("objectKey"));
+            if (key.isBlank() || row.get("createdAt") == null) {
+                continue;
+            }
+            if (db.one("SELECT id FROM sys_log WHERE object_key=? AND module_name=? AND action_name=? LIMIT 1", key, module, action) != null) {
+                continue;
+            }
+            String user = row.get("createdBy") == null ? "" : String.valueOf(row.get("createdBy"));
+            String after = row.get("afterText") == null ? action : String.valueOf(row.get("afterText"));
+            db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    ++seq[0], user, module, action, key, null, after, "", row.get("createdAt"));
+        }
     }
 
     private void seedDict(String type, String code, String name) {
@@ -514,7 +546,7 @@ public class ExtSvc implements ApplicationRunner {
 
     public List<Map<String, Object>> loginLogs() {
         Auth.require("ADMIN");
-        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY id DESC LIMIT 100");
+        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY created_at DESC, id DESC LIMIT 100");
     }
 
     public List<Map<String, Object>> flows() {

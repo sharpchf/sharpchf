@@ -125,7 +125,7 @@ public class IdcController {
             where.append(" AND created_at>=?");
             args.add(java.sql.Timestamp.valueOf(LocalDate.parse(dateFrom).atStartOfDay()));
         }
-        return ApiResult.ok(system.page("SELECT *", where.toString(), "id DESC", Vals.pageNum(pageNum), Vals.pageSize(pageSize), args));
+        return ApiResult.ok(system.page("SELECT *", where.toString(), "created_at DESC, id DESC", Vals.pageNum(pageNum), Vals.pageSize(pageSize), args));
     }
 
     @GetMapping("/api/sys/params")
