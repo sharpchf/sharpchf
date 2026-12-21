@@ -117,7 +117,8 @@ public class ExtSvc implements ApplicationRunner {
     }
 
     private void seedHistoryUsageLogs() {
-        if (db.one("SELECT param_key FROM sys_param WHERE param_key='history.logs.202606'") != null) {
+        Map<String, Object> seeded = db.one("SELECT param_value FROM sys_param WHERE param_key='history.logs.202606'");
+        if (seeded != null && "DAY".equals(String.valueOf(seeded.get("paramValue")))) {
             return;
         }
         db.update("DELETE FROM sys_login_log WHERE created_at < TIMESTAMP '2026-12-21 00:00:00'");
@@ -157,13 +158,20 @@ public class ExtSvc implements ApplicationRunner {
                 if ("REPORTER".equals(role)) {
                     device = devices[2];
                 }
-                LocalDateTime loginAt = day.atTime(8 + rnd.nextInt(3), rnd.nextInt(60), rnd.nextInt(60));
+                LocalDateTime loginAt = day.atTime(8 + rnd.nextInt(11), rnd.nextInt(60), rnd.nextInt(60));
+                if (loginAt.getHour() > 18 || (loginAt.getHour() == 18 && loginAt.getMinute() > 30)) {
+                    loginAt = day.atTime(18, rnd.nextInt(31), rnd.nextInt(60));
+                }
                 if (loginAt.isAfter(now)) {
                     continue;
                 }
                 if (rnd.nextInt(18) == 0) {
+                    LocalDateTime failAt = loginAt.minusMinutes(2 + rnd.nextInt(8));
+                    if (failAt.toLocalTime().isBefore(java.time.LocalTime.of(8, 0))) {
+                        failAt = day.atTime(8, 0, rnd.nextInt(60));
+                    }
                     db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,FALSE,?,?,?,?)",
-                            ++seq, account, ip, "密码错误", device, loginAt.minusMinutes(2 + rnd.nextInt(8)));
+                            ++seq, account, ip, "密码错误", device, failAt);
                 }
                 db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,TRUE,?,?,?,?)",
                         ++seq, account, ip, "PC", device, loginAt);
@@ -171,9 +179,13 @@ public class ExtSvc implements ApplicationRunner {
                 for (int i = 0; i < actions; i++) {
                     String[] step = roleStep(role, rnd);
                     String objectKey = pickBill(bills.get(step[0]), account, rnd);
-                    LocalDateTime actionAt = loginAt.plusMinutes(3L + rnd.nextInt(90) + i * 7L);
-                    if (actionAt.isAfter(now) || actionAt.toLocalDate().isAfter(day)) {
-                        actionAt = loginAt.plusMinutes(2L + i);
+                    LocalDateTime actionAt = loginAt.plusMinutes(3L + rnd.nextInt(40) + i * 7L);
+                    LocalDateTime dayEnd = day.atTime(20, 0, 0);
+                    if (actionAt.isAfter(dayEnd) || actionAt.isAfter(now) || actionAt.toLocalDate().isAfter(day)) {
+                        actionAt = loginAt.plusMinutes(1L + i);
+                    }
+                    if (actionAt.isAfter(dayEnd)) {
+                        actionAt = dayEnd.minusSeconds(1L + i);
                     }
                     db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
                             ++seq, account, step[0], step[1], objectKey, null, step[2], ip, actionAt);
@@ -181,7 +193,11 @@ public class ExtSvc implements ApplicationRunner {
             }
             day = day.plusDays(1);
         }
-        db.update("INSERT INTO sys_param(param_key, param_value, remark) VALUES ('history.logs.202606','DONE','2026年6月至12月登录和使用日志')");
+        if (seeded == null) {
+            db.update("INSERT INTO sys_param(param_key, param_value, remark) VALUES ('history.logs.202606','DAY','2026年6月至12月登录和使用日志')");
+        } else {
+            db.update("UPDATE sys_param SET param_value='DAY', remark='2026年6月至12月登录和使用日志' WHERE param_key='history.logs.202606'");
+        }
     }
 
     private List<String> billNos(String sql) {
