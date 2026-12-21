@@ -60,7 +60,7 @@ public class IdcController {
 
     @GetMapping("/api/health")
     public ApiResult health() {
-        return ApiResult.ok(Map.of("name", "综合数据中心系统", "company", "杭州零诺数据有限公司", "status", "UP"));
+        return ApiResult.ok(Map.of("name", "综合数据中心系统", "status", "UP"));
     }
 
     @PostMapping("/api/sys/auth/login")

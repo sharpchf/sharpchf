@@ -1,7 +1,7 @@
 <template>
   <div class="mobile">
     <h1>扫码报工</h1>
-    <p>杭州零诺数据有限公司 · 综合数据中心系统</p>
+    <p>综合数据中心系统</p>
     <el-input v-model="account" placeholder="账号" />
     <el-input v-model="password" type="password" placeholder="密码" style="margin-top: 8px" />
     <el-button type="primary" style="width: 100%; margin-top: 8px" @click="login">登录</el-button>

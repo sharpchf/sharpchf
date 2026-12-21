@@ -1,8 +1,6 @@
 <template>
   <div class="login">
     <div class="card">
-      <div class="logo">零诺</div>
-      <p class="company">杭州零诺数据有限公司</p>
       <h1>综合数据中心系统</h1>
       <p>采购、销售、库存、生产、质量与往来业务的统一入口。</p>
       <el-form :model="form" label-position="top" @submit.prevent="submit">
@@ -104,9 +102,7 @@ async function doReset() {
 <style scoped>
 .login { min-height: 100vh; display: grid; place-items: center; background: #e8eef3; }
 .card { width: 420px; background: #fff; padding: 32px; border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 40, 60, 0.08); }
-.logo { width: 48px; height: 48px; border-radius: 8px; background: #14324f; color: #fff; display: grid; place-items: center; font-weight: 700; }
-.company { margin: 10px 0 0; color: #14324f; font-weight: 600; }
-h1 { margin: 4px 0 8px; font-size: 24px; color: #14324f; }
+h1 { margin: 0 0 8px; font-size: 24px; color: #14324f; }
 p { color: #52606d; }
 .accounts { margin-top: 16px; }
 .captcha { display: flex; gap: 8px; width: 100%; }

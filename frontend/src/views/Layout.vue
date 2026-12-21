@@ -1,7 +1,7 @@
 <template>
   <el-container class="shell">
     <el-aside width="220px">
-      <div class="brand">杭州零诺数据有限公司<br />综合数据中心系统</div>
+      <div class="brand">综合数据中心系统</div>
       <el-menu :default-active="route.path" router background-color="#14324f" text-color="#d9e2ec" active-text-color="#ffffff">
         <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">{{ item.name }}</el-menu-item>
       </el-menu>
