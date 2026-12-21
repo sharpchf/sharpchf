@@ -62,10 +62,11 @@ function logout() {
 </script>
 
 <style scoped>
-.shell { min-height: 100vh; }
-.el-aside { background: #14324f; }
+.shell { height: 100vh; overflow: hidden; }
+.el-aside { background: #14324f; height: 100vh; overflow-y: auto; flex-shrink: 0; }
+.shell > .el-container { min-height: 0; height: 100vh; overflow: hidden; }
 .brand { color: #fff; font-weight: 700; padding: 18px 16px; line-height: 1.4; }
-.top { background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e4e7eb; }
+.top { background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e4e7eb; flex-shrink: 0; }
 .who { margin-right: 12px; color: #52606d; }
-.el-main { background: #f4f6f8; }
+.el-main { background: #f4f6f8; min-height: 0; overflow-y: auto; }
 </style>
