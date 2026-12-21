@@ -62,13 +62,13 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 const orders = ref([]); const ops = ref([]); const boms = ref([]); const routing = ref([]); const visible = ref(false); const inVisible = ref(false)
-const form = reactive({ productCode: 'WL0003', qty: '2', startDate: '2026-12-21', endDate: '2026-12-25' })
-const inbound = reactive({ billNo: '', qty: '2', batchNo: 'FG-B', serials: '' })
+const form = reactive({ productCode: 'A-204', qty: '2', startDate: '2026-12-21', endDate: '2026-12-25' })
+const inbound = reactive({ billNo: '', qty: '2', batchNo: '', serials: '' })
 onMounted(load)
 async function load() {
   orders.value = (await http.get('/api/pr/order?orgCode=HQ&dateFrom=2026-01-01')).list
   boms.value = await http.get('/api/md/boms?orgCode=HQ')
-  routing.value = await http.get('/api/md/routing?productCode=WL0003')
+  routing.value = await http.get('/api/md/routing?productCode=A-204')
 }
 async function run(work) { try { const data = await work(); ElMessage.success(data?.billNo || data?.orderNo || '已完成'); await load() } catch (e) { ElMessage.error(e.message) } }
 function create() {

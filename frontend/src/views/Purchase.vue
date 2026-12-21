@@ -118,13 +118,13 @@ const orders = ref([])
 const prices = ref([])
 const arrivals = ref([])
 const requests = ref([])
-const request = reactive({ materialCode: 'WL0001', qty: '10', needDate: '2026-12-28' })
+const request = reactive({ materialCode: 'M-1045', qty: '10', needDate: '2026-12-28' })
 const supplierVisible = ref(false)
 const orderVisible = ref(false)
 const priceVisible = ref(false)
 const supplier = reactive({ code: '', name: '', supplyScope: '', settleMethod: 'MONTH', accountDays: 30, contactName: '', phone: '', category: '', grade: '', qualifyNote: '', blacklist: false, status: 'ENABLED' })
-const order = reactive({ supplierCode: 'GYS0001', orderDate: '2026-12-21', deliveryDate: '2026-12-28', materialCode: 'WL0001', qty: '10', price: '10', authReason: '' })
-const price = reactive({ targetCode: 'GYS0001', materialCode: 'WL0001', agreePrice: '10' })
+const order = reactive({ supplierCode: 'S001', orderDate: '2026-12-21', deliveryDate: '2026-12-28', materialCode: 'M-1045', qty: '10', price: '126', authReason: '' })
+const price = reactive({ targetCode: 'S001', materialCode: 'M-1045', agreePrice: '126' })
 const arrival = reactive({ poNo: '', lineNo: 1, qty: '10', batchNo: 'RM-C' })
 
 onMounted(load)
@@ -148,7 +148,7 @@ async function requestAct(row, action) {
 }
 async function toPo(row) {
   try {
-    const data = await http.post(`/api/pu/request/${row.billNo}/order`, { supplierCode: 'GYS0001', orderDate: '2026-12-21', deliveryDate: '2026-12-28' })
+    const data = await http.post(`/api/pu/request/${row.billNo}/order`, { supplierCode: 'S001', orderDate: '2026-12-21', deliveryDate: '2026-12-28' })
     ElMessage.success('已生成订单 ' + data.orderNo)
     await load()
   } catch (error) { ElMessage.error(error.message) }

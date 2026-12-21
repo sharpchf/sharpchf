@@ -74,8 +74,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 const standards = ref([]); const rows = ref([]); const flow = ref([]); const serialFlow = ref([]); const serial = ref(null)
-const type = ref(''); const batchNo = ref('FG-A'); const serialNo = ref('SN0001'); const createVisible = ref(false)
-const form = reactive({ inspectType: 'SK', materialCode: 'WL0003', batchNo: 'FG-A', sourceBill: '', qty: '1' })
+const type = ref(''); const batchNo = ref(''); const serialNo = ref(''); const createVisible = ref(false)
+const form = reactive({ inspectType: 'SK', materialCode: 'A-204', batchNo: '', sourceBill: '', qty: '1' })
 onMounted(load)
 async function load() {
   standards.value = await http.get('/api/qc/standards?orgCode=HQ')

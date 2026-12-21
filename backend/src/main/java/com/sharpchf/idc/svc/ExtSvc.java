@@ -63,13 +63,15 @@ public class ExtSvc implements ApplicationRunner {
         seedDict("CUS_CAT", "EQUIP", "装备制造");
         seedDict("OP", "10", "装配");
         seedDict("OP", "20", "检验");
-        if (db.one("SELECT code FROM md_location WHERE warehouse_code='RM01' AND code='A-01'") == null) {
+        if (db.one("SELECT code FROM md_warehouse WHERE code='RM01'") != null
+                && db.one("SELECT code FROM md_location WHERE warehouse_code='RM01' AND code='A-01'") == null) {
             db.update("INSERT INTO md_location(id, warehouse_code, code, name, status) VALUES (?,?,?,?, 'ENABLED')",
                     Ids.next(), "RM01", "A-01", "原料一号位");
             db.update("INSERT INTO md_location(id, warehouse_code, code, name, status) VALUES (?,?,?,?, 'ENABLED')",
                     Ids.next(), "CP01", "F-01", "成品一号位");
         }
-        if (db.one("SELECT id FROM md_routing WHERE product_code='WL0003'") == null) {
+        if (db.one("SELECT code FROM md_material WHERE code='WL0003'") != null
+                && db.one("SELECT id FROM md_routing WHERE product_code='WL0003'") == null) {
             db.update("INSERT INTO md_routing(id, product_code, op_no, op_name) VALUES (?,?,?,?)", Ids.next(), "WL0003", "10", "装配");
             db.update("INSERT INTO md_routing(id, product_code, op_no, op_name) VALUES (?,?,?,?)", Ids.next(), "WL0003", "20", "检验");
         }

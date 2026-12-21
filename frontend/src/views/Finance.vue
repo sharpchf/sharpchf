@@ -81,9 +81,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 const araps = ref([]); const payments = ref([]); const ages = ref([]); const sheet = ref(null); const plans = ref([])
-const plan = reactive({ direction: 'AR', partnerCode: 'KH0001', sourceBill: '', planDate: '2026-12-31', amount: '100.00' })
-const direction = ref(''); const partner = ref('KH0001')
-const pay = reactive({ direction: 'IN', partnerCode: 'KH0001', amount: '100.00', payDate: '2026-12-21', settleMethod: 'CASH' })
+const plan = reactive({ direction: 'AR', partnerCode: 'C001', sourceBill: '', planDate: '2026-12-31', amount: '100.00' })
+const direction = ref(''); const partner = ref('C001')
+const pay = reactive({ direction: 'IN', partnerCode: 'C001', amount: '100.00', payDate: '2026-12-21', settleMethod: 'CASH' })
 onMounted(async () => { await loadAr(); await loadPay(); plans.value = await http.get('/api/fi/pay-plan') })
 async function savePlan() {
   try {

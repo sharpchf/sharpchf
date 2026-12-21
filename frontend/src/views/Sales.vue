@@ -98,11 +98,11 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 const customers = ref([]); const orders = ref([]); const prices = ref([]); const quotes = ref([])
-const quote = reactive({ customerCode: 'KH0001', materialCode: 'WL0003', qty: '2', price: '100.00' })
+const quote = reactive({ customerCode: 'C001', materialCode: 'A-204', qty: '2', price: '320.00' })
 const visible = ref(false); const orderVisible = ref(false)
 const customer = reactive({ code: '', name: '', creditLimit: '50000.00', accountDays: 30, settleMethod: 'MONTH', pricePolicy: 'STANDARD', contactName: '', phone: '', grade: '', reconcileInfo: '', status: 'ENABLED' })
-const order = reactive({ customerCode: 'KH0001', orderDate: '2026-12-21', deliveryDate: '2026-12-30', materialCode: 'WL0003', qty: '2', price: '100', authReason: '' })
-const out = reactive({ orderNo: '', qty: '2', serials: 'SN0001,SN0002' })
+const order = reactive({ customerCode: 'C001', orderDate: '2026-12-21', deliveryDate: '2026-12-30', materialCode: 'A-204', qty: '2', price: '320', authReason: '' })
+const out = reactive({ orderNo: '', qty: '2', serials: '' })
 const ret = reactive({ sourceBill: '', lineNo: 1, qty: '1' })
 onMounted(load)
 async function load() {

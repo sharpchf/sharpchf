@@ -103,11 +103,12 @@ const types = ['WI', 'WO', 'MI', 'PI', 'RI', 'TF', 'PD']
 const bills = ref([]); const lines = ref([]); const balances = ref([]); const ledgers = ref([]); const sums = ref([])
 const locations = ref([]); const warnings = ref([])
 const billType = ref(''); const period = ref(['2026-12-01', '2026-12-31'])
-const q = reactive({ material: 'WL0003', wh: 'CP01' })
-const tf = reactive({ from: 'RM01', to: 'CP01', material: 'WL0002', batch: 'RM-B', qty: '1' })
-const pd = reactive({ wh: 'RM01', material: 'WL0002', batch: 'RM-B', qty: '800' })
+const q = reactive({ material: '', wh: '' })
+const tf = reactive({ from: 'WH01', to: 'WH07', material: 'M-1023', batch: '期初', qty: '1' })
+const pd = reactive({ wh: 'WH01', material: 'M-1023', batch: '期初', qty: '1' })
 onMounted(async () => {
   await loadBills()
+  await balance()
   locations.value = await http.get('/api/wm/location')
   const warn = await http.get('/api/wm/warnings')
   warnings.value = [
