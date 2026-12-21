@@ -10,7 +10,7 @@
         </div>
         <el-table :data="bills" border>
           <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="billType" label="类型" width="80" />
-          <el-table-column prop="warehouseCode" label="仓库" /><el-table-column prop="partnerCode" label="往来单位" />
+          <el-table-column prop="warehouseCode" label="仓库" /><el-table-column prop="partnerCode" label="往来编码" width="110" /><el-table-column prop="partnerName" label="往来名称" />
           <el-table-column prop="amount" label="金额" /><el-table-column prop="status" label="状态" />
           <el-table-column label="操作" width="220">
             <template #default="{ row }">

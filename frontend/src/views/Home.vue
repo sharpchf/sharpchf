@@ -38,7 +38,7 @@
       <el-col :span="8">
         <el-card shadow="never" header="供应商采购金额">
           <el-table :data="supplierTop" border size="small">
-            <el-table-column prop="supplierCode" label="供应商" /><el-table-column prop="amount" label="金额" />
+            <el-table-column prop="supplierCode" label="供应商编号" width="110" /><el-table-column prop="supplierName" label="供应商名称" /><el-table-column prop="amount" label="金额" />
           </el-table>
         </el-card>
       </el-col>
@@ -52,7 +52,7 @@
       <el-col :span="8">
         <el-card shadow="never" header="未回款订单">
           <el-table :data="unpaidOrders" border size="small">
-            <el-table-column prop="billNo" label="订单" /><el-table-column prop="customerCode" label="客户" /><el-table-column prop="amount" label="金额" />
+            <el-table-column prop="billNo" label="订单" /><el-table-column prop="customerCode" label="客户编码" width="100" /><el-table-column prop="customerName" label="客户名称" /><el-table-column prop="amount" label="金额" />
           </el-table>
         </el-card>
       </el-col>
@@ -169,7 +169,7 @@ onMounted(async () => {
   unpaidOrders.value = data.unpaidOrders || []
   opProgress.value = data.opProgress || []
   warnings.value = [
-    ...(data.overdueAr || []).map((row) => ({ kind: '超期应收', text: `${row.partnerCode} ${row.sourceBill} 未收 ${row.openAmount}` })),
+    ...(data.overdueAr || []).map((row) => ({ kind: '超期应收', text: `${row.partnerCode} ${row.partnerName || ''} ${row.sourceBill} 未收 ${row.openAmount}` })),
     ...(data.lowStock || []).map((row) => ({ kind: '低于安全库存', text: `${row.materialCode} ${row.name} 现存 ${row.onHand}，安全库存 ${row.safetyStock}` })),
     ...(data.overStock || []).map((row) => ({ kind: '超过库存上限', text: `${row.materialCode} ${row.name} 现存 ${row.onHand}，上限 ${row.maxStock}` })),
     ...(data.staleStock || []).map((row) => ({ kind: '呆滞物料', text: `${row.materialCode} ${row.warehouseCode} ${row.batchNo} 现存 ${row.onHand}` }))

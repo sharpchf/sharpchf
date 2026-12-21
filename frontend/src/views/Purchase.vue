@@ -36,7 +36,7 @@
       <el-tab-pane label="采购订单">
         <div class="toolbar"><el-button type="primary" @click="orderVisible = true">新建订单</el-button></div>
         <el-table :data="orders" border>
-          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="supplierCode" label="供应商" />
+          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="supplierCode" label="供应商编号" width="120" /><el-table-column prop="supplierName" label="供应商名称" />
           <el-table-column prop="orderDate" label="下单日期" /><el-table-column prop="amount" label="含税金额" />
           <el-table-column prop="status" label="状态" width="120" />
           <el-table-column label="操作" width="280">
@@ -52,7 +52,7 @@
       <el-tab-pane label="采购价格">
         <div class="toolbar"><el-button type="primary" @click="priceVisible = true">维护协议价</el-button></div>
         <el-table :data="prices" border>
-          <el-table-column prop="targetCode" label="供应商" /><el-table-column prop="materialCode" label="物料" />
+          <el-table-column prop="targetCode" label="供应商编号" width="120" /><el-table-column prop="targetName" label="供应商名称" /><el-table-column prop="materialCode" label="物料" />
           <el-table-column prop="agreePrice" label="协议价" /><el-table-column prop="status" label="状态" />
         </el-table>
       </el-tab-pane>

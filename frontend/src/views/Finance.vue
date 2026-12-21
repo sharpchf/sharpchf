@@ -8,7 +8,7 @@
           </el-select>
         </div>
         <el-table :data="araps" border>
-          <el-table-column prop="direction" label="方向" width="80" /><el-table-column prop="partnerCode" label="往来单位" />
+          <el-table-column prop="direction" label="方向" width="80" /><el-table-column prop="partnerCode" label="往来编码" width="110" /><el-table-column prop="partnerName" label="往来名称" />
           <el-table-column prop="sourceBill" label="来源单据" /><el-table-column prop="amount" label="金额" />
           <el-table-column prop="settledAmount" label="已核销" /><el-table-column prop="dueDate" label="到期日" />
           <el-table-column prop="status" label="状态" />
@@ -24,7 +24,7 @@
         </el-form>
         <el-table :data="payments" border>
           <el-table-column prop="billNo" label="单号" width="160" /><el-table-column prop="direction" label="方向" />
-          <el-table-column prop="partnerCode" label="往来单位" /><el-table-column prop="amount" label="金额" />
+          <el-table-column prop="partnerCode" label="往来编码" width="110" /><el-table-column prop="partnerName" label="往来名称" /><el-table-column prop="amount" label="金额" />
           <el-table-column prop="usedAmount" label="已用" /><el-table-column prop="status" label="状态" />
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
@@ -46,7 +46,7 @@
         </el-form>
         <el-table :data="plans" border>
           <el-table-column prop="billNo" label="计划号" /><el-table-column prop="direction" label="方向" />
-          <el-table-column prop="partnerCode" label="往来" /><el-table-column prop="sourceBill" label="来源单" />
+          <el-table-column prop="partnerCode" label="往来编码" width="110" /><el-table-column prop="partnerName" label="往来名称" /><el-table-column prop="sourceBill" label="来源单" />
           <el-table-column prop="planDate" label="计划日" /><el-table-column prop="amount" label="金额" />
           <el-table-column prop="overdue" label="超期" />
         </el-table>
@@ -67,7 +67,7 @@
       <el-tab-pane label="账龄分析">
         <el-button type="primary" @click="aging">按今天统计</el-button>
         <el-table :data="ages" border>
-          <el-table-column prop="partnerCode" label="往来单位" /><el-table-column prop="direction" label="方向" />
+          <el-table-column prop="partnerCode" label="往来编码" width="110" /><el-table-column prop="partnerName" label="往来名称" /><el-table-column prop="direction" label="方向" />
           <el-table-column prop="d30" label="30天以内" /><el-table-column prop="d60" label="31至60天" />
           <el-table-column prop="d90" label="61至90天" /><el-table-column prop="d90p" label="90天以上" />
         </el-table>

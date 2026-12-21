@@ -22,7 +22,7 @@
           <el-button type="primary" @click="saveQuote">保存报价</el-button>
         </el-form>
         <el-table :data="quotes" border>
-          <el-table-column prop="billNo" label="报价号" /><el-table-column prop="customerCode" label="客户" />
+          <el-table-column prop="billNo" label="报价号" /><el-table-column prop="customerCode" label="客户编码" width="110" /><el-table-column prop="customerName" label="客户名称" />
           <el-table-column prop="amount" label="含税金额" /><el-table-column prop="status" label="状态" /><el-table-column prop="soNo" label="订单" />
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
@@ -36,7 +36,7 @@
       <el-tab-pane label="销售订单">
         <div class="toolbar"><el-button type="primary" @click="orderVisible = true">新建订单</el-button></div>
         <el-table :data="orders" border>
-          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="customerCode" label="客户" />
+          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="customerCode" label="客户编码" width="110" /><el-table-column prop="customerName" label="客户名称" />
           <el-table-column prop="amount" label="含税金额" /><el-table-column prop="status" label="状态" />
           <el-table-column label="操作" width="320">
             <template #default="{ row }">
@@ -50,7 +50,7 @@
       </el-tab-pane>
       <el-tab-pane label="价格与返利">
         <el-table :data="prices" border>
-          <el-table-column prop="targetType" label="类型" /><el-table-column prop="targetCode" label="对象" />
+          <el-table-column prop="targetType" label="类型" /><el-table-column prop="targetCode" label="对象编码" width="110" /><el-table-column prop="targetName" label="对象名称" />
           <el-table-column prop="materialCode" label="物料" /><el-table-column prop="floorPrice" label="下限" />
           <el-table-column prop="agreePrice" label="协议价" /><el-table-column prop="rebateRule" label="返利规则" />
         </el-table>

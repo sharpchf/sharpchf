@@ -100,14 +100,23 @@ public class ExtSvc implements ApplicationRunner {
         data.put("apTotal", money("SELECT COALESCE(SUM(amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
         data.put("apPaid", money("SELECT COALESCE(SUM(settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
         data.put("apOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
-        data.put("overdueAr", db.list("SELECT partner_code, source_bill, amount-settled_amount AS open_amount, due_date FROM fi_ar_ap WHERE direction='AR' AND status='OPEN' AND due_date<? ORDER BY due_date", java.sql.Date.valueOf(Vals.today())));
+        List<Map<String, Object>> overdueAr = db.list("SELECT partner_code, source_bill, amount-settled_amount AS open_amount, due_date FROM fi_ar_ap WHERE direction='AR' AND status='OPEN' AND due_date<? ORDER BY due_date", java.sql.Date.valueOf(Vals.today()));
+        for (Map<String, Object> row : overdueAr) {
+            row.put("direction", "AR");
+        }
+        support.fillNames(overdueAr);
+        data.put("overdueAr", overdueAr);
         data.put("poCount", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("purchaseInAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WI' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
         data.put("poPending", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND status='SUBMITTED'" + mine));
-        data.put("supplierTop", db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 5"));
+        List<Map<String, Object>> supplierTop = db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 5");
+        support.fillNames(supplierTop);
+        data.put("supplierTop", supplierTop);
         data.put("soCount", count("SELECT COUNT(1) c FROM sd_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("salesOutAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WO' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
-        data.put("unpaidOrders", db.list("SELECT bill_no, customer_code, amount FROM sd_order WHERE deleted=FALSE AND status='AUDITED'" + mine + " ORDER BY id DESC LIMIT 8"));
+        List<Map<String, Object>> unpaidOrders = db.list("SELECT bill_no, customer_code, amount FROM sd_order WHERE deleted=FALSE AND status='AUDITED'" + mine + " ORDER BY id DESC LIMIT 8");
+        support.fillNames(unpaidOrders);
+        data.put("unpaidOrders", unpaidOrders);
         data.put("hotProducts", db.list("SELECT material_code, COALESCE(SUM(qty),0) AS qty FROM wm_bill_d d JOIN wm_bill b ON b.bill_no=d.bill_no WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY material_code ORDER BY qty DESC LIMIT 5"));
         data.put("rebateAmount", rebateTotal());
         data.put("stockAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_balance"));
@@ -312,7 +321,9 @@ public class ExtSvc implements ApplicationRunner {
     }
 
     public List<Map<String, Object>> quotes() {
-        return db.list("SELECT * FROM sd_quote ORDER BY id DESC");
+        List<Map<String, Object>> rows = db.list("SELECT * FROM sd_quote ORDER BY id DESC");
+        support.fillNames(rows);
+        return rows;
     }
 
     @Transactional
@@ -347,6 +358,12 @@ public class ExtSvc implements ApplicationRunner {
     }
 
     public List<Map<String, Object>> report(String kind) {
+        List<Map<String, Object>> rows = reportRows(kind);
+        support.fillNames(rows);
+        return rows;
+    }
+
+    private List<Map<String, Object>> reportRows(String kind) {
         return switch (kind) {
             case "purchase-detail" -> db.list("SELECT bill_no, supplier_code, order_date, amount, status FROM pu_order WHERE deleted=FALSE ORDER BY id DESC");
             case "supplier-supply" -> db.list("SELECT supplier_code, COUNT(1) AS bill_count, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE GROUP BY supplier_code");
@@ -354,12 +371,12 @@ public class ExtSvc implements ApplicationRunner {
             case "sales-detail" -> db.list("SELECT bill_no, customer_code, order_date, amount, status FROM sd_order WHERE deleted=FALSE ORDER BY id DESC");
             case "customer-rank" -> db.list("SELECT customer_code, COALESCE(SUM(amount),0) AS amount FROM sd_order WHERE deleted=FALSE GROUP BY customer_code ORDER BY amount DESC");
             case "sales-margin" -> db.list("""
-                    SELECT b.bill_no, b.amount AS sales_amount, COALESCE(SUM(l.amount),0) AS cost_amount,
+                    SELECT b.bill_no, b.partner_code, b.amount AS sales_amount, COALESCE(SUM(l.amount),0) AS cost_amount,
                            b.amount-COALESCE(SUM(l.amount),0) AS margin_amount
                     FROM wm_bill b LEFT JOIN wm_ledger l ON l.source_bill=b.bill_no AND l.direction='OUT'
-                    WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY b.bill_no, b.amount
+                    WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY b.bill_no, b.partner_code, b.amount
                     """);
-            case "rebate" -> db.list("SELECT target_code, material_code, rebate_rule FROM md_price WHERE rebate_rule IS NOT NULL");
+            case "rebate" -> db.list("SELECT target_type, target_code, material_code, rebate_rule FROM md_price WHERE rebate_rule IS NOT NULL");
             case "mo-progress" -> db.list("SELECT bill_no, product_code, qty, finished_qty, inbound_qty, status FROM pr_order WHERE deleted=FALSE ORDER BY id DESC");
             case "issue-detail" -> db.list("SELECT bill_no, source_bill, warehouse_code, amount, status FROM wm_bill WHERE bill_type='MI' AND deleted=FALSE ORDER BY id DESC");
             case "prod-inbound" -> db.list("SELECT bill_no, source_bill, warehouse_code, amount, status FROM wm_bill WHERE bill_type='PI' AND deleted=FALSE ORDER BY id DESC");
@@ -367,8 +384,8 @@ public class ExtSvc implements ApplicationRunner {
             case "defect" -> db.list("SELECT material_code, inspect_type, bill_no, conclusion FROM qc_inspection WHERE deleted=FALSE AND conclusion='REJECT'");
             case "incoming-defect" -> db.list("SELECT material_code, COUNT(1) AS qty FROM qc_inspection WHERE deleted=FALSE AND inspect_type='IQ' AND conclusion='REJECT' GROUP BY material_code");
             case "worker-stat" -> db.list("SELECT worker_code, COALESCE(SUM(good_qty),0) AS good_qty, COALESCE(SUM(bad_qty),0) AS bad_qty, COALESCE(SUM(work_hours),0) AS work_hours FROM pr_work_report WHERE status='SUBMITTED' GROUP BY worker_code");
-            case "ar-detail" -> db.list("SELECT partner_code, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AR'");
-            case "ap-detail" -> db.list("SELECT partner_code, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AP'");
+            case "ar-detail" -> db.list("SELECT partner_code, direction, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AR'");
+            case "ap-detail" -> db.list("SELECT partner_code, direction, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AP'");
             case "balance" -> db.list("SELECT partner_code, direction, COALESCE(SUM(amount-settled_amount),0) AS open_amount FROM fi_ar_ap WHERE status='OPEN' GROUP BY partner_code, direction");
             default -> throw BizException.of(10001, "未知报表");
         };
@@ -428,6 +445,7 @@ public class ExtSvc implements ApplicationRunner {
             boolean overdue = row.get("planDate") != null && String.valueOf(row.get("planDate")).compareTo(today) < 0 && "OPEN".equals(row.get("status"));
             row.put("overdue", overdue ? "是" : "否");
         }
+        support.fillNames(rows);
         return rows;
     }
 

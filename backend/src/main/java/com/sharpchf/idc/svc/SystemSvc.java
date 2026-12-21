@@ -310,11 +310,17 @@ public class SystemSvc {
     }
 
     public Map<String, Object> page(String select, String fromWhere, String order, int pageNum, int pageSize, List<Object> args) {
-        return db.page(select, fromWhere, order, pageNum, pageSize, args);
+        Map<String, Object> page = db.page(select, fromWhere, order, pageNum, pageSize, args);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) page.get("list");
+        support.fillNames(rows);
+        return page;
     }
 
     public List<Map<String, Object>> list(String sql, Object... args) {
-        return db.list(sql, args);
+        List<Map<String, Object>> rows = db.list(sql, args);
+        support.fillNames(rows);
+        return rows;
     }
 
     public Map<String, Object> one(String sql, Object... args) {
