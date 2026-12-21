@@ -109,7 +109,7 @@ public class ExtSvc implements ApplicationRunner {
         data.put("poCount", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("purchaseInAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WI' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
         data.put("poPending", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND status='SUBMITTED'" + mine));
-        List<Map<String, Object>> supplierTop = db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 5");
+        List<Map<String, Object>> supplierTop = db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 8");
         support.fillNames(supplierTop);
         data.put("supplierTop", supplierTop);
         data.put("soCount", count("SELECT COUNT(1) c FROM sd_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
@@ -117,7 +117,7 @@ public class ExtSvc implements ApplicationRunner {
         List<Map<String, Object>> unpaidOrders = db.list("SELECT bill_no, customer_code, amount FROM sd_order WHERE deleted=FALSE AND status='AUDITED'" + mine + " ORDER BY id DESC LIMIT 8");
         support.fillNames(unpaidOrders);
         data.put("unpaidOrders", unpaidOrders);
-        data.put("hotProducts", db.list("SELECT material_code, COALESCE(SUM(qty),0) AS qty FROM wm_bill_d d JOIN wm_bill b ON b.bill_no=d.bill_no WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY material_code ORDER BY qty DESC LIMIT 5"));
+        data.put("hotProducts", db.list("SELECT material_code, COALESCE(SUM(qty),0) AS qty FROM wm_bill_d d JOIN wm_bill b ON b.bill_no=d.bill_no WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY material_code ORDER BY qty DESC LIMIT 8"));
         data.put("rebateAmount", rebateTotal());
         data.put("stockAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_balance"));
         data.put("stockQty", money("SELECT COALESCE(SUM(on_hand),0) c FROM wm_balance"));

@@ -15,42 +15,44 @@
     </div>
     <el-row :gutter="12">
       <el-col :span="12">
-        <el-card shadow="never" header="月度购销趋势">
-          <div v-for="row in trend" :key="row.month" class="barline">
-            <span>{{ row.month }}</span>
-            <div class="bar buy" :style="{ width: bar(row.purchase) }"></div>
-            <div class="bar sell" :style="{ width: bar(row.sales) }"></div>
+        <el-card shadow="never" header="月度购销趋势" class="fill">
+          <div v-for="row in trend" :key="row.month" class="trend">
+            <span class="month">{{ row.month }}</span>
+            <div class="tracks">
+              <div class="track"><div class="bar buy" :style="{ width: pct(row.purchase, trendMax) }"></div><em>{{ row.purchase }}</em></div>
+              <div class="track"><div class="bar sell" :style="{ width: pct(row.sales, trendMax) }"></div><em>{{ row.sales }}</em></div>
+            </div>
           </div>
           <p class="hint">蓝条为采购金额，绿条为销售金额。当前范围：{{ scope === 'COMPANY' ? '全公司' : '本人' }}</p>
         </el-card>
       </el-col>
       <el-col :span="12">
-        <el-card shadow="never" header="检验结论占比">
+        <el-card shadow="never" header="检验结论占比" class="fill">
           <div v-for="row in defects" :key="row.name" class="barline">
             <span>{{ row.name || '未判定' }}</span>
-            <div class="bar sell" :style="{ width: pie(row.cnt) }"></div>
-            <span>{{ row.cnt }}</span>
+            <div class="track grow"><div class="bar sell" :style="{ width: pct(row.cnt, defectMax) }"></div></div>
+            <b>{{ row.cnt }}</b>
           </div>
         </el-card>
       </el-col>
     </el-row>
     <el-row :gutter="12" style="margin-top: 12px">
       <el-col :span="8">
-        <el-card shadow="never" header="供应商采购金额">
+        <el-card shadow="never" header="供应商采购金额" class="fill">
           <el-table :data="supplierTop" border size="small">
             <el-table-column prop="supplierCode" label="供应商编号" width="110" /><el-table-column prop="supplierName" label="供应商名称" /><el-table-column prop="amount" label="金额" />
           </el-table>
         </el-card>
       </el-col>
       <el-col :span="8">
-        <el-card shadow="never" header="热销产品">
+        <el-card shadow="never" header="热销产品" class="fill">
           <el-table :data="hotProducts" border size="small">
             <el-table-column prop="materialCode" label="物料" /><el-table-column prop="qty" label="出库数量" />
           </el-table>
         </el-card>
       </el-col>
       <el-col :span="8">
-        <el-card shadow="never" header="未回款订单">
+        <el-card shadow="never" header="未回款订单" class="fill">
           <el-table :data="unpaidOrders" border size="small">
             <el-table-column prop="billNo" label="订单" /><el-table-column prop="customerCode" label="客户编码" width="100" /><el-table-column prop="customerName" label="客户名称" /><el-table-column prop="amount" label="金额" />
           </el-table>
@@ -261,16 +263,21 @@ async function savePref() {
   ElMessage.success('已按当前用户保存')
 }
 function go(row) { router.push(jump[row.billType] || '/home') }
-function bar(value) { return Math.max(4, Math.round(Number(value || 0) / trendMax * 180)) + 'px' }
-function pie(value) { return Math.max(4, Math.round(Number(value || 0) / defectMax * 180)) + 'px' }
+function pct(value, max) { return Math.max(2, Math.round(Number(value || 0) / max * 100)) + '%' }
 </script>
 
 <style scoped>
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .num { font-size: 22px; font-weight: 700; color: #14324f; margin-top: 6px; white-space: nowrap; overflow: hidden; line-height: 1.2; }
-.barline { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.barline span { width: 72px; color: #52606d; font-size: 12px; }
+.el-row { align-items: stretch; }
+.fill { height: 100%; }
+.barline, .trend { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.barline span, .month { width: 72px; flex: none; color: #52606d; font-size: 12px; }
+.tracks, .track { flex: 1; min-width: 0; }
+.track { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.track em, .barline b { flex: none; font-style: normal; font-weight: 600; color: #14324f; font-size: 12px; min-width: 72px; text-align: right; }
 .bar { height: 10px; border-radius: 4px; }
 .buy { background: #3b82c4; }
 .sell { background: #2f9e6b; }
+.fill :deep(.el-table .cell) { white-space: nowrap; }
 </style>
