@@ -109,6 +109,26 @@ public class SystemSvc {
         return data;
     }
 
+    @Transactional
+    public Map<String, Object> changePassword(Map<String, Object> body) {
+        String oldPassword = Vals.req(body, "oldPassword", "原密码");
+        String newPassword = Vals.req(body, "newPassword", "新密码");
+        checkStrength(newPassword);
+        if (oldPassword.equals(newPassword)) {
+            throw BizException.of(10001, "新密码不能与原密码相同");
+        }
+        String account = Auth.get().account;
+        Map<String, Object> user = db.one("SELECT * FROM sys_user WHERE account=?", account);
+        if (user == null || !PasswordUtil.matches(String.valueOf(user.get("salt")), oldPassword, String.valueOf(user.get("passwordHash")))) {
+            throw BizException.of(10001, "原密码不正确");
+        }
+        String salt = PasswordUtil.salt();
+        db.update("UPDATE sys_user SET password_hash=?, salt=?, fail_count=0, locked_until=NULL, updated_at=? WHERE account=?",
+                PasswordUtil.hash(salt, newPassword), salt, support.ts(), account);
+        support.log("系统", "修改密码", account, null, "本人修改");
+        return Map.of("account", account, "changed", true);
+    }
+
     public Map<String, Object> me() {
         CurrentUser user = Auth.get();
         List<String> menus = new ArrayList<>();
@@ -265,8 +285,8 @@ public class SystemSvc {
     @Transactional
     public void savePref(Map<String, Object> body) {
         int pageSize = body.get("pageSize") == null ? 20 : Vals.integer(body.get("pageSize"));
-        if (pageSize < 5 || pageSize > 100) {
-            throw BizException.of(10001, "每栏显示条数须在 5 到 100 之间");
+        if (pageSize != 20 && pageSize != 50 && pageSize != 100) {
+            throw BizException.of(10001, "每页条数只能是 20、50 或 100");
         }
         String columns = Vals.str(body, "columnsJson");
         String subscribe = Vals.str(body, "subscribe");
@@ -310,11 +330,17 @@ public class SystemSvc {
     }
 
     public Map<String, Object> page(String select, String fromWhere, String order, int pageNum, int pageSize, List<Object> args) {
-        return db.page(select, fromWhere, order, pageNum, pageSize, args);
+        Map<String, Object> page = db.page(select, fromWhere, order, pageNum, pageSize, args);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) page.get("list");
+        support.fillNames(rows);
+        return page;
     }
 
     public List<Map<String, Object>> list(String sql, Object... args) {
-        return db.list(sql, args);
+        List<Map<String, Object>> rows = db.list(sql, args);
+        support.fillNames(rows);
+        return rows;
     }
 
     public Map<String, Object> one(String sql, Object... args) {

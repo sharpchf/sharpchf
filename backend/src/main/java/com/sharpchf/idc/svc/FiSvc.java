@@ -350,7 +350,9 @@ public class FiSvc {
             });
             g.put(bucket, Vals.dec(g.get(bucket)).add(bal).setScale(2, RoundingMode.HALF_UP));
         }
-        return new ArrayList<>(grouped.values());
+        List<Map<String, Object>> result = new ArrayList<>(grouped.values());
+        support.fillNames(result);
+        return result;
     }
 
     public Map<String, Object> mustPayment(String billNo) {

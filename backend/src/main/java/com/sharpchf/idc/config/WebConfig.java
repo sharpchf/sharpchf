@@ -199,7 +199,7 @@ public class WebConfig implements WebMvcConfigurer {
                     cur.priceVisible = !onlyShop;
                 }
                 Auth.set(cur);
-                if (!"GET".equalsIgnoreCase(request.getMethod()) && cur.readOnly()) {
+                if (!"GET".equalsIgnoreCase(request.getMethod()) && cur.readOnly() && !uri.equals("/api/sys/password")) {
                     throw BizException.of(20002, "管理层账号仅可查询");
                 }
                 return true;

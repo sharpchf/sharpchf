@@ -2,12 +2,17 @@
   <div class="page">
     <el-tabs>
       <el-tab-pane label="客户档案">
-        <div class="toolbar"><el-button type="primary" @click="visible = true">新增客户</el-button></div>
-        <el-table :data="customers" border>
+        <div class="toolbar"><el-button type="primary" @click="openCustomer()">新增客户</el-button></div>
+        <el-table :data="customerPager.rows" border>
           <el-table-column prop="code" label="编码" /><el-table-column prop="name" label="名称" />
           <el-table-column prop="creditLimit" label="信用额度" /><el-table-column prop="accountDays" label="账期" />
-          <el-table-column prop="grade" label="等级" /><el-table-column prop="pricePolicy" label="价格政策" /><el-table-column prop="status" label="状态" />
+          <el-table-column prop="grade" label="等级" /><el-table-column prop="pricePolicy" label="价格政策" />
+          <el-table-column label="状态" width="90"><template #default="{ row }">{{ row.status === 'ENABLED' ? '启用' : '停用' }}</template></el-table-column>
+          <el-table-column label="操作" width="90">
+            <template #default="{ row }"><el-button link type="primary" @click="openCustomer(row)">修改</el-button></template>
+          </el-table-column>
         </el-table>
+        <PageBar :pager="customerPager" />
       </el-tab-pane>
       <el-tab-pane label="销售报价">
         <el-form inline>
@@ -17,8 +22,8 @@
           <el-form-item label="单价"><el-input v-model="quote.price" /></el-form-item>
           <el-button type="primary" @click="saveQuote">保存报价</el-button>
         </el-form>
-        <el-table :data="quotes" border>
-          <el-table-column prop="billNo" label="报价号" /><el-table-column prop="customerCode" label="客户" />
+        <el-table :data="quotePager.rows" border>
+          <el-table-column prop="billNo" label="报价号" /><el-table-column prop="customerCode" label="客户编码" width="110" /><el-table-column prop="customerName" label="客户名称" />
           <el-table-column prop="amount" label="含税金额" /><el-table-column prop="status" label="状态" /><el-table-column prop="soNo" label="订单" />
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
@@ -28,11 +33,12 @@
             </template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="quotePager" />
       </el-tab-pane>
       <el-tab-pane label="销售订单">
         <div class="toolbar"><el-button type="primary" @click="orderVisible = true">新建订单</el-button></div>
-        <el-table :data="orders" border>
-          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="customerCode" label="客户" />
+        <el-table :data="orderPager.rows" border>
+          <el-table-column prop="billNo" label="单号" width="180" /><el-table-column prop="customerCode" label="客户编码" width="110" /><el-table-column prop="customerName" label="客户名称" />
           <el-table-column prop="amount" label="含税金额" /><el-table-column prop="status" label="状态" />
           <el-table-column label="操作" width="320">
             <template #default="{ row }">
@@ -43,13 +49,15 @@
             </template>
           </el-table-column>
         </el-table>
+        <PageBar :pager="orderPager" @change="orderPager.load" />
       </el-tab-pane>
       <el-tab-pane label="价格与返利">
-        <el-table :data="prices" border>
-          <el-table-column prop="targetType" label="类型" /><el-table-column prop="targetCode" label="对象" />
+        <el-table :data="pricePager.rows" border>
+          <el-table-column prop="targetType" label="类型" /><el-table-column prop="targetCode" label="对象编码" width="110" /><el-table-column prop="targetName" label="对象名称" />
           <el-table-column prop="materialCode" label="物料" /><el-table-column prop="floorPrice" label="下限" />
           <el-table-column prop="agreePrice" label="协议价" /><el-table-column prop="rebateRule" label="返利规则" />
         </el-table>
+        <PageBar :pager="pricePager" />
         <p class="hint">低于下限保存订单会被拒绝，管理员填写授权原因后可放行。返利按 RATE 比例显示在结算单。</p>
       </el-tab-pane>
       <el-tab-pane label="出库与退货">
@@ -67,14 +75,23 @@
         </el-form>
       </el-tab-pane>
     </el-tabs>
-    <el-dialog v-model="visible" title="客户" width="520px">
+    <el-dialog v-model="visible" :title="customerEditing ? '修改客户' : '新增客户'" width="520px">
       <el-form label-width="90px">
-        <el-form-item label="编码"><el-input v-model="customer.code" /></el-form-item>
+        <el-form-item label="编码"><el-input v-model="customer.code" :disabled="customerEditing" /></el-form-item>
         <el-form-item label="名称"><el-input v-model="customer.name" /></el-form-item>
         <el-form-item label="信用额度"><el-input v-model="customer.creditLimit" /></el-form-item>
         <el-form-item label="账期"><el-input v-model="customer.accountDays" /></el-form-item>
+        <el-form-item label="结算方式"><el-input v-model="customer.settleMethod" /></el-form-item>
+        <el-form-item label="价格政策"><el-input v-model="customer.pricePolicy" /></el-form-item>
+        <el-form-item label="联系人"><el-input v-model="customer.contactName" /></el-form-item>
+        <el-form-item label="电话"><el-input v-model="customer.phone" /></el-form-item>
         <el-form-item label="等级"><el-input v-model="customer.grade" /></el-form-item>
         <el-form-item label="对账信息"><el-input v-model="customer.reconcileInfo" /></el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="customer.status" style="width: 160px">
+            <el-option label="启用" value="ENABLED" /><el-option label="停用" value="DISABLED" />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer><el-button type="primary" @click="saveCustomer">保存</el-button></template>
     </el-dialog>
@@ -97,17 +114,23 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const customers = ref([]); const orders = ref([]); const prices = ref([]); const quotes = ref([])
-const quote = reactive({ customerCode: 'KH0001', materialCode: 'WL0003', qty: '2', price: '100.00' })
-const visible = ref(false); const orderVisible = ref(false)
+import PageBar from '../components/PageBar.vue'
+import { useLocalPager, useServerPager } from '../pager'
+const customers = ref([]); const prices = ref([]); const quotes = ref([])
+const customerPager = useLocalPager(customers)
+const quotePager = useLocalPager(quotes)
+const pricePager = useLocalPager(prices)
+const orderPager = useServerPager((pageNum, pageSize) => http.get(`/api/sd/order?orgCode=HQ&dateFrom=2026-01-01&dateTo=2026-12-31&pageNum=${pageNum}&pageSize=${pageSize}`))
+const quote = reactive({ customerCode: 'C001', materialCode: 'A-204', qty: '2', price: '320.00' })
+const visible = ref(false); const customerEditing = ref(false); const orderVisible = ref(false)
 const customer = reactive({ code: '', name: '', creditLimit: '50000.00', accountDays: 30, settleMethod: 'MONTH', pricePolicy: 'STANDARD', contactName: '', phone: '', grade: '', reconcileInfo: '', status: 'ENABLED' })
-const order = reactive({ customerCode: 'KH0001', orderDate: '2026-12-21', deliveryDate: '2026-12-30', materialCode: 'WL0003', qty: '2', price: '100', authReason: '' })
-const out = reactive({ orderNo: '', qty: '2', serials: 'SN0001,SN0002' })
+const order = reactive({ customerCode: 'C001', orderDate: '2026-12-21', deliveryDate: '2026-12-30', materialCode: 'A-204', qty: '2', price: '320', authReason: '' })
+const out = reactive({ orderNo: '', qty: '2', serials: '' })
 const ret = reactive({ sourceBill: '', lineNo: 1, qty: '1' })
 onMounted(load)
 async function load() {
   customers.value = await http.get('/api/md/customers?orgCode=HQ')
-  orders.value = (await http.get('/api/sd/order?orgCode=HQ&dateFrom=2026-01-01&dateTo=2026-12-31')).list
+  await orderPager.load()
   prices.value = (await http.get('/api/md/prices?orgCode=HQ')).filter((row) => row.targetType !== 'SUPPLIER')
   quotes.value = await http.get('/api/sd/quote')
 }
@@ -127,7 +150,34 @@ async function toSo(row) {
   } catch (error) { ElMessage.error(error.message) }
 }
 async function run(work) { try { const data = await work(); ElMessage.success(typeof data === 'string' ? data : '已完成'); await load(); return data } catch (e) { ElMessage.error(e.message) } }
-function saveCustomer() { run(() => http.post('/api/md/customers', customer)); visible.value = false }
+function blankCustomer() {
+  return { code: '', name: '', creditLimit: '50000.00', accountDays: 30, settleMethod: 'MONTH', pricePolicy: 'STANDARD', contactName: '', phone: '', grade: '', reconcileInfo: '', status: 'ENABLED' }
+}
+function openCustomer(row) {
+  customerEditing.value = Boolean(row)
+  Object.assign(customer, blankCustomer(), row ? {
+    code: row.code,
+    name: row.name || '',
+    creditLimit: row.creditLimit,
+    accountDays: row.accountDays,
+    settleMethod: row.settleMethod || '',
+    pricePolicy: row.pricePolicy || '',
+    contactName: row.contactName || '',
+    phone: row.phone || '',
+    grade: row.grade || '',
+    reconcileInfo: row.reconcileInfo || '',
+    status: row.status || 'ENABLED'
+  } : {})
+  visible.value = true
+}
+async function saveCustomer() {
+  try {
+    await http.post('/api/md/customers', { ...customer })
+    ElMessage.success(customerEditing.value ? '客户已修改' : '客户已保存')
+    visible.value = false
+    await load()
+  } catch (error) { ElMessage.error(error.message) }
+}
 function saveOrder() {
   run(() => http.post('/api/sd/order', { customerCode: order.customerCode, orderDate: order.orderDate, deliveryDate: order.deliveryDate, authReason: order.authReason || undefined, items: [{ materialCode: order.materialCode, qty: order.qty, price: order.price }] }))
   orderVisible.value = false

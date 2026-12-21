@@ -71,6 +71,11 @@ public class IdcController {
     @GetMapping("/api/sys/me")
     public ApiResult me() { return ApiResult.ok(system.me()); }
 
+    @PostMapping("/api/sys/password")
+    public ApiResult changePassword(@RequestBody Map<String, Object> body) {
+        return ApiResult.ok(system.changePassword(body));
+    }
+
     @GetMapping("/api/sys/dict/{type}")
     public ApiResult dict(@PathVariable String type) { return ApiResult.ok(system.dict(type)); }
 
@@ -120,7 +125,7 @@ public class IdcController {
             where.append(" AND created_at>=?");
             args.add(java.sql.Timestamp.valueOf(LocalDate.parse(dateFrom).atStartOfDay()));
         }
-        return ApiResult.ok(system.page("SELECT *", where.toString(), "id DESC", Vals.pageNum(pageNum), Vals.pageSize(pageSize), args));
+        return ApiResult.ok(system.page("SELECT *", where.toString(), "created_at DESC, id DESC", Vals.pageNum(pageNum), Vals.pageSize(pageSize), args));
     }
 
     @GetMapping("/api/sys/params")

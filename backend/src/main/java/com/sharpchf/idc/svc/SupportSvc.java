@@ -14,6 +14,8 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +33,75 @@ public class SupportSvc {
 
     public Timestamp ts() {
         return ts(Vals.now());
+    }
+
+    public void fillNames(List<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        boolean needed = false;
+        for (Map<String, Object> row : rows) {
+            if (row.containsKey("supplierCode") || row.containsKey("customerCode") || row.containsKey("partnerCode") || row.containsKey("targetCode")) {
+                needed = true;
+                break;
+            }
+        }
+        if (!needed) {
+            return;
+        }
+        Map<String, String> customers = nameMap("SELECT code, name FROM md_customer");
+        Map<String, String> suppliers = nameMap("SELECT code, name FROM md_supplier");
+        for (int i = 0; i < rows.size(); i++) {
+            rows.set(i, withNames(rows.get(i), customers, suppliers));
+        }
+    }
+
+    private Map<String, String> nameMap(String sql) {
+        Map<String, String> names = new HashMap<>();
+        for (Map<String, Object> row : db.list(sql)) {
+            names.put(String.valueOf(row.get("code")), String.valueOf(row.get("name")));
+        }
+        return names;
+    }
+
+    private Map<String, Object> withNames(Map<String, Object> row, Map<String, String> customers, Map<String, String> suppliers) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : row.entrySet()) {
+            String key = entry.getKey();
+            out.put(key, entry.getValue());
+            String code = entry.getValue() == null ? "" : String.valueOf(entry.getValue());
+            if ("supplierCode".equals(key)) {
+                out.put("supplierName", suppliers.getOrDefault(code, ""));
+            } else if ("customerCode".equals(key)) {
+                out.put("customerName", customers.getOrDefault(code, ""));
+            } else if ("partnerCode".equals(key)) {
+                out.put("partnerName", partnerName(row, code, customers, suppliers));
+            } else if ("targetCode".equals(key)) {
+                String type = row.get("targetType") == null ? "" : String.valueOf(row.get("targetType"));
+                if ("SUPPLIER".equals(type)) {
+                    out.put("targetName", suppliers.getOrDefault(code, ""));
+                } else if ("CUSTOMER".equals(type)) {
+                    out.put("targetName", customers.getOrDefault(code, ""));
+                } else {
+                    String name = customers.get(code);
+                    out.put("targetName", name != null ? name : suppliers.getOrDefault(code, ""));
+                }
+            }
+        }
+        return out;
+    }
+
+    private String partnerName(Map<String, Object> row, String code, Map<String, String> customers, Map<String, String> suppliers) {
+        String direction = row.get("direction") == null ? "" : String.valueOf(row.get("direction"));
+        String partnerType = row.get("partnerType") == null ? "" : String.valueOf(row.get("partnerType"));
+        if ("AR".equals(direction) || "IN".equals(direction) || "CUSTOMER".equals(partnerType)) {
+            return customers.getOrDefault(code, "");
+        }
+        if ("AP".equals(direction) || "OUT".equals(direction) || "SUPPLIER".equals(partnerType)) {
+            return suppliers.getOrDefault(code, "");
+        }
+        String customer = customers.get(code);
+        return customer != null ? customer : suppliers.getOrDefault(code, "");
     }
 
     @Transactional

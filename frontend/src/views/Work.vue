@@ -10,7 +10,7 @@
       <el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
       <el-button type="primary" @click="submit">补录报工</el-button>
     </el-form>
-    <el-table :data="rows" border>
+    <el-table :data="pager.rows" border>
       <el-table-column prop="reportNo" label="报工号" width="180" /><el-table-column prop="orderNo" label="订单" />
       <el-table-column prop="opNo" label="工序" /><el-table-column prop="goodQty" label="合格" />
       <el-table-column prop="badQty" label="不合格" /><el-table-column prop="workerCode" label="报工人" />
@@ -25,24 +25,26 @@
         </template>
       </el-table-column>
     </el-table>
+    <PageBar :pager="pager" @change="pager.load" />
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-const rows = ref([])
+import PageBar from '../components/PageBar.vue'
+import { useServerPager } from '../pager'
+const pager = useServerPager((pageNum, pageSize) => http.get(`/api/pr/work-report?orgCode=HQ&dateFrom=2026-01-01&pageNum=${pageNum}&pageSize=${pageSize}`))
 const form = reactive({ productionOrderNo: '', opNo: '10', goodQty: '1', badQty: '0', workHours: '1.00', remark: '', reportMode: 'MANUAL', source: 'SUPPLEMENT' })
-onMounted(load)
-async function load() { rows.value = (await http.get('/api/pr/work-report?orgCode=HQ&dateFrom=2026-01-01')).list }
+onMounted(() => pager.load())
 async function submit() {
-  try { await http.post('/api/pr/work-report', form); ElMessage.success('已报工'); await load() } catch (e) { ElMessage.error(e.message) }
+  try { await http.post('/api/pr/work-report', form); ElMessage.success('已报工'); await pager.load() } catch (e) { ElMessage.error(e.message) }
 }
 async function audit(row, action) {
-  try { await http.post(`/api/pr/work-report/${row.reportNo}/audit`, { action, reason: '审核驳回' }); ElMessage.success('已处理'); await load() } catch (e) { ElMessage.error(e.message) }
+  try { await http.post(`/api/pr/work-report/${row.reportNo}/audit`, { action, reason: '审核驳回' }); ElMessage.success('已处理'); await pager.load() } catch (e) { ElMessage.error(e.message) }
 }
 async function withdraw(row) {
-  try { await http.post(`/api/pr/work-report/${row.reportNo}/withdraw`, { reason: '录错撤回' }); ElMessage.success('已撤回'); await load() } catch (e) { ElMessage.error(e.message) }
+  try { await http.post(`/api/pr/work-report/${row.reportNo}/withdraw`, { reason: '录错撤回' }); ElMessage.success('已撤回'); await pager.load() } catch (e) { ElMessage.error(e.message) }
 }
 </script>

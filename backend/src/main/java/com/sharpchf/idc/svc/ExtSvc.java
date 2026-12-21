@@ -16,11 +16,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 @Service
@@ -63,19 +66,205 @@ public class ExtSvc implements ApplicationRunner {
         seedDict("CUS_CAT", "EQUIP", "装备制造");
         seedDict("OP", "10", "装配");
         seedDict("OP", "20", "检验");
-        if (db.one("SELECT code FROM md_location WHERE warehouse_code='RM01' AND code='A-01'") == null) {
+        if (db.one("SELECT code FROM md_warehouse WHERE code='RM01'") != null
+                && db.one("SELECT code FROM md_location WHERE warehouse_code='RM01' AND code='A-01'") == null) {
             db.update("INSERT INTO md_location(id, warehouse_code, code, name, status) VALUES (?,?,?,?, 'ENABLED')",
                     Ids.next(), "RM01", "A-01", "原料一号位");
             db.update("INSERT INTO md_location(id, warehouse_code, code, name, status) VALUES (?,?,?,?, 'ENABLED')",
                     Ids.next(), "CP01", "F-01", "成品一号位");
         }
-        if (db.one("SELECT id FROM md_routing WHERE product_code='WL0003'") == null) {
+        if (db.one("SELECT code FROM md_material WHERE code='WL0003'") != null
+                && db.one("SELECT id FROM md_routing WHERE product_code='WL0003'") == null) {
             db.update("INSERT INTO md_routing(id, product_code, op_no, op_name) VALUES (?,?,?,?)", Ids.next(), "WL0003", "10", "装配");
             db.update("INSERT INTO md_routing(id, product_code, op_no, op_name) VALUES (?,?,?,?)", Ids.next(), "WL0003", "20", "检验");
         }
         db.update("UPDATE md_material SET safety_stock=100, max_stock=5000, ref_price=10 WHERE code='WL0001' AND safety_stock=0");
         db.update("UPDATE md_material SET safety_stock=50, max_stock=3000, ref_price=6 WHERE code='WL0002' AND safety_stock=0");
         db.update("UPDATE md_material SET safety_stock=10, max_stock=200, ref_price=100 WHERE code='WL0003' AND safety_stock=0");
+        backfillHistoryLogs();
+        seedHistoryUsageLogs();
+        keepHistoryTimesInDay();
+    }
+
+    private void keepHistoryTimesInDay() {
+        String shift = "DATEADD('MINUTE', 480 + MOD(ABS(id), 720), CAST(CAST(created_at AS DATE) AS TIMESTAMP))";
+        String where = "created_at < TIMESTAMP '2026-12-21 00:00:00' AND (HOUR(created_at) < 8 OR HOUR(created_at) >= 20)";
+        db.update("UPDATE sys_log SET created_at=" + shift + " WHERE " + where);
+        db.update("UPDATE sys_login_log SET created_at=" + shift + " WHERE " + where);
+    }
+
+    private void backfillHistoryLogs() {
+        long[] seq = {System.currentTimeMillis() * 1000L};
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, remark AS after_text FROM pu_request", "采购", "申请");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM pu_order WHERE deleted=FALSE", "采购", "新增");
+        backfillLogs(seq, "SELECT arrival_no AS object_key, created_by, created_at, po_no AS after_text FROM pu_arrival", "采购", "到货");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM sd_quote", "销售", "报价");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM sd_order WHERE deleted=FALSE", "销售", "新增");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, bill_type AS after_text FROM wm_bill WHERE deleted=FALSE", "库存", "新增");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, qty AS after_text FROM pr_order WHERE deleted=FALSE", "生产", "新增");
+        backfillLogs(seq, "SELECT report_no AS object_key, created_by, created_at, good_qty AS after_text FROM pr_work_report", "报工", "提交");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, conclusion AS after_text FROM qc_inspection WHERE deleted=FALSE", "质量", "新建检验");
+        backfillLogs(seq, "SELECT inspection_no AS object_key, created_by, created_at, action_name AS after_text FROM qc_disposition", "质量", "不合格处置");
+        backfillLogs(seq, "SELECT bill_no AS object_key, created_by, created_at, amount AS after_text FROM fi_payment WHERE deleted=FALSE", "往来", "新增收付款");
+    }
+
+    private void backfillLogs(long[] seq, String sql, String module, String action) {
+        for (Map<String, Object> row : db.list(sql)) {
+            String key = row.get("objectKey") == null ? "" : String.valueOf(row.get("objectKey"));
+            if (key.isBlank() || row.get("createdAt") == null) {
+                continue;
+            }
+            if (db.one("SELECT id FROM sys_log WHERE object_key=? AND module_name=? AND action_name=? LIMIT 1", key, module, action) != null) {
+                continue;
+            }
+            String user = row.get("createdBy") == null ? "" : String.valueOf(row.get("createdBy"));
+            String after = row.get("afterText") == null ? action : String.valueOf(row.get("afterText"));
+            db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    ++seq[0], user, module, action, key, null, after, "", row.get("createdAt"));
+        }
+    }
+
+    private void seedHistoryUsageLogs() {
+        Map<String, Object> seeded = db.one("SELECT param_value FROM sys_param WHERE param_key='history.logs.202606'");
+        if (seeded != null && "DAY".equals(String.valueOf(seeded.get("paramValue")))) {
+            return;
+        }
+        db.update("DELETE FROM sys_login_log WHERE created_at < TIMESTAMP '2026-12-21 00:00:00'");
+        db.update("DELETE FROM sys_log WHERE ip LIKE '10.8.%'");
+        List<Map<String, Object>> users = db.list(
+                "SELECT u.account, u.dept_code, r.role_code FROM sys_user u JOIN sys_user_role r ON r.user_id=u.id WHERE u.status='ENABLED' ORDER BY u.account");
+        if (users.isEmpty()) {
+            return;
+        }
+        Map<String, List<String>> bills = new LinkedHashMap<>();
+        bills.put("采购", billNos("SELECT bill_no FROM pu_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("销售", billNos("SELECT bill_no FROM sd_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("库存", billNos("SELECT bill_no FROM wm_bill WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("生产", billNos("SELECT bill_no FROM pr_order WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("报工", billNos("SELECT report_no AS bill_no FROM pr_work_report WHERE created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("质量", billNos("SELECT bill_no FROM qc_inspection WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        bills.put("往来", billNos("SELECT bill_no FROM fi_payment WHERE deleted=FALSE AND created_at>=TIMESTAMP '2026-06-01 00:00:00' AND created_at<TIMESTAMP '2026-12-22 00:00:00'"));
+        Random rnd = new Random(20260612L);
+        long seq = System.currentTimeMillis() * 1000L;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate day = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 12, 21);
+        String[] devices = {
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/128.0.0.0",
+                "Mozilla/5.0 (Linux; Android 13) Mobile Chrome/128.0.0.0"
+        };
+        while (!day.isAfter(end)) {
+            for (Map<String, Object> user : users) {
+                String account = String.valueOf(user.get("account"));
+                String role = String.valueOf(user.get("roleCode"));
+                if (!worksOn(day, role, rnd)) {
+                    continue;
+                }
+                String ip = historyIp(account);
+                String device = devices[Math.floorMod(account.hashCode(), devices.length)];
+                if ("REPORTER".equals(role)) {
+                    device = devices[2];
+                }
+                LocalDateTime loginAt = day.atTime(8 + rnd.nextInt(11), rnd.nextInt(60), rnd.nextInt(60));
+                if (loginAt.getHour() > 18 || (loginAt.getHour() == 18 && loginAt.getMinute() > 30)) {
+                    loginAt = day.atTime(18, rnd.nextInt(31), rnd.nextInt(60));
+                }
+                if (loginAt.isAfter(now)) {
+                    continue;
+                }
+                if (rnd.nextInt(18) == 0) {
+                    LocalDateTime failAt = loginAt.minusMinutes(2 + rnd.nextInt(8));
+                    if (failAt.toLocalTime().isBefore(java.time.LocalTime.of(8, 0))) {
+                        failAt = day.atTime(8, 0, rnd.nextInt(60));
+                    }
+                    db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,FALSE,?,?,?,?)",
+                            ++seq, account, ip, "密码错误", device, failAt);
+                }
+                db.update("INSERT INTO sys_login_log(id, account, success, ip, message, device, created_at) VALUES (?,?,TRUE,?,?,?,?)",
+                        ++seq, account, ip, "PC", device, loginAt);
+                int actions = 1 + rnd.nextInt(roleActions(role));
+                for (int i = 0; i < actions; i++) {
+                    String[] step = roleStep(role, rnd);
+                    String objectKey = pickBill(bills.get(step[0]), account, rnd);
+                    LocalDateTime actionAt = loginAt.plusMinutes(3L + rnd.nextInt(40) + i * 7L);
+                    LocalDateTime dayEnd = day.atTime(20, 0, 0);
+                    if (actionAt.isAfter(dayEnd) || actionAt.isAfter(now) || actionAt.toLocalDate().isAfter(day)) {
+                        actionAt = loginAt.plusMinutes(1L + i);
+                    }
+                    if (actionAt.isAfter(dayEnd)) {
+                        actionAt = dayEnd.minusSeconds(1L + i);
+                    }
+                    db.update("INSERT INTO sys_log(id, user_account, module_name, action_name, object_key, before_text, after_text, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                            ++seq, account, step[0], step[1], objectKey, null, step[2], ip, actionAt);
+                }
+            }
+            day = day.plusDays(1);
+        }
+        if (seeded == null) {
+            db.update("INSERT INTO sys_param(param_key, param_value, remark) VALUES ('history.logs.202606','DAY','2026年6月至12月登录和使用日志')");
+        } else {
+            db.update("UPDATE sys_param SET param_value='DAY', remark='2026年6月至12月登录和使用日志' WHERE param_key='history.logs.202606'");
+        }
+    }
+
+    private List<String> billNos(String sql) {
+        List<String> out = new ArrayList<>();
+        for (Map<String, Object> row : db.list(sql)) {
+            if (row.get("billNo") != null) {
+                out.add(String.valueOf(row.get("billNo")));
+            }
+        }
+        return out;
+    }
+
+    private boolean worksOn(LocalDate day, String role, Random rnd) {
+        DayOfWeek week = day.getDayOfWeek();
+        if (week == DayOfWeek.SUNDAY) {
+            return ("REPORTER".equals(role) || "WAREHOUSE".equals(role) || "TEAM_LEAD".equals(role)) && rnd.nextInt(6) == 0;
+        }
+        if (week == DayOfWeek.SATURDAY) {
+            return ("REPORTER".equals(role) || "WAREHOUSE".equals(role) || "PRODUCER".equals(role) || "QC".equals(role) || "TEAM_LEAD".equals(role))
+                    && rnd.nextInt(3) == 0;
+        }
+        int chance = "MANAGER".equals(role) || "ADMIN".equals(role) ? 2 : 3;
+        return rnd.nextInt(5) < chance;
+    }
+
+    private int roleActions(String role) {
+        return switch (role) {
+            case "REPORTER", "WAREHOUSE", "QC" -> 4;
+            case "MANAGER" -> 2;
+            default -> 3;
+        };
+    }
+
+    private String[] roleStep(String role, Random rnd) {
+        String[][] steps = switch (role) {
+            case "PURCHASER" -> new String[][]{{"采购", "查询", "采购订单"}, {"采购", "提交", "提交采购订单"}, {"采购", "审核", "审核采购订单"}};
+            case "SALES" -> new String[][]{{"销售", "查询", "销售订单"}, {"销售", "提交", "提交销售订单"}, {"销售", "新增", "新增销售订单"}};
+            case "WAREHOUSE", "WH_LEAD" -> new String[][]{{"库存", "查询", "库存单据"}, {"库存", "审核", "审核出入库"}, {"库存", "提交", "提交出入库"}};
+            case "PRODUCER" -> new String[][]{{"生产", "查询", "生产工单"}, {"生产", "下达提交", "下达工单"}, {"生产", "新增", "新增工单"}};
+            case "TEAM_LEAD" -> new String[][]{{"生产", "查询", "班组工单"}, {"报工", "审核", "审核报工"}, {"报工", "提交", "班组报工"}};
+            case "REPORTER" -> new String[][]{{"报工", "提交", "工序报工"}, {"报工", "查询", "本人报工"}};
+            case "QC" -> new String[][]{{"质量", "查询", "检验单"}, {"质量", "判定", "检验判定"}, {"质量", "新建检验", "新建检验"}};
+            case "FINANCE" -> new String[][]{{"往来", "查询", "收付款"}, {"往来", "核销", "往来核销"}, {"往来", "新增收付款", "登记收付款"}};
+            case "MANAGER" -> new String[][]{{"报表", "查询", "经营报表"}, {"采购", "查询", "采购订单"}, {"销售", "查询", "销售订单"}, {"往来", "查询", "应收应付"}};
+            default -> new String[][]{{"系统", "查询", "用户与参数"}, {"档案", "查询", "基础档案"}, {"系统", "查询", "操作日志"}};
+        };
+        return steps[rnd.nextInt(steps.length)];
+    }
+
+    private String pickBill(List<String> bills, String account, Random rnd) {
+        if (bills == null || bills.isEmpty()) {
+            return account;
+        }
+        return bills.get(rnd.nextInt(bills.size()));
+    }
+
+    private String historyIp(String account) {
+        int n = Math.floorMod(account.hashCode(), 200) + 20;
+        return "10.8.1." + n;
     }
 
     private void seedDict(String type, String code, String name) {
@@ -94,19 +283,28 @@ public class ExtSvc implements ApplicationRunner {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("arTotal", money("SELECT COALESCE(SUM(amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
         data.put("arReceived", money("SELECT COALESCE(SUM(settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
-        data.put("arOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status='OPEN'"));
+        data.put("arOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AR' AND status<>'VOID'"));
         data.put("apTotal", money("SELECT COALESCE(SUM(amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
         data.put("apPaid", money("SELECT COALESCE(SUM(settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
-        data.put("apOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status='OPEN'"));
-        data.put("overdueAr", db.list("SELECT partner_code, source_bill, amount-settled_amount AS open_amount, due_date FROM fi_ar_ap WHERE direction='AR' AND status='OPEN' AND due_date<? ORDER BY due_date", java.sql.Date.valueOf(Vals.today())));
+        data.put("apOpen", money("SELECT COALESCE(SUM(amount-settled_amount),0) c FROM fi_ar_ap WHERE direction='AP' AND status<>'VOID'"));
+        List<Map<String, Object>> overdueAr = db.list("SELECT partner_code, source_bill, amount-settled_amount AS open_amount, due_date FROM fi_ar_ap WHERE direction='AR' AND status='OPEN' AND due_date<? ORDER BY due_date", java.sql.Date.valueOf(Vals.today()));
+        for (Map<String, Object> row : overdueAr) {
+            row.put("direction", "AR");
+        }
+        support.fillNames(overdueAr);
+        data.put("overdueAr", overdueAr);
         data.put("poCount", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("purchaseInAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WI' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
         data.put("poPending", count("SELECT COUNT(1) c FROM pu_order WHERE deleted=FALSE AND status='SUBMITTED'" + mine));
-        data.put("supplierTop", db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 5"));
+        List<Map<String, Object>> supplierTop = db.list("SELECT supplier_code, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE AND status IN ('AUDITED','CLOSED') GROUP BY supplier_code ORDER BY amount DESC LIMIT 8");
+        support.fillNames(supplierTop);
+        data.put("supplierTop", supplierTop);
         data.put("soCount", count("SELECT COUNT(1) c FROM sd_order WHERE deleted=FALSE AND order_date>=?" + mine, java.sql.Date.valueOf(monthStart)));
         data.put("salesOutAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_bill WHERE bill_type='WO' AND status='AUDITED' AND created_at>=?", java.sql.Timestamp.valueOf(monthStart.atStartOfDay())));
-        data.put("unpaidOrders", db.list("SELECT bill_no, customer_code, amount FROM sd_order WHERE deleted=FALSE AND status='AUDITED'" + mine + " ORDER BY id DESC LIMIT 8"));
-        data.put("hotProducts", db.list("SELECT material_code, COALESCE(SUM(qty),0) AS qty FROM wm_bill_d d JOIN wm_bill b ON b.bill_no=d.bill_no WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY material_code ORDER BY qty DESC LIMIT 5"));
+        List<Map<String, Object>> unpaidOrders = db.list("SELECT bill_no, customer_code, amount FROM sd_order WHERE deleted=FALSE AND status='AUDITED'" + mine + " ORDER BY id DESC LIMIT 8");
+        support.fillNames(unpaidOrders);
+        data.put("unpaidOrders", unpaidOrders);
+        data.put("hotProducts", db.list("SELECT material_code, COALESCE(SUM(qty),0) AS qty FROM wm_bill_d d JOIN wm_bill b ON b.bill_no=d.bill_no WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY material_code ORDER BY qty DESC LIMIT 8"));
         data.put("rebateAmount", rebateTotal());
         data.put("stockAmount", money("SELECT COALESCE(SUM(amount),0) c FROM wm_balance"));
         data.put("stockQty", money("SELECT COALESCE(SUM(on_hand),0) c FROM wm_balance"));
@@ -310,7 +508,9 @@ public class ExtSvc implements ApplicationRunner {
     }
 
     public List<Map<String, Object>> quotes() {
-        return db.list("SELECT * FROM sd_quote ORDER BY id DESC");
+        List<Map<String, Object>> rows = db.list("SELECT * FROM sd_quote ORDER BY id DESC");
+        support.fillNames(rows);
+        return rows;
     }
 
     @Transactional
@@ -345,6 +545,12 @@ public class ExtSvc implements ApplicationRunner {
     }
 
     public List<Map<String, Object>> report(String kind) {
+        List<Map<String, Object>> rows = reportRows(kind);
+        support.fillNames(rows);
+        return rows;
+    }
+
+    private List<Map<String, Object>> reportRows(String kind) {
         return switch (kind) {
             case "purchase-detail" -> db.list("SELECT bill_no, supplier_code, order_date, amount, status FROM pu_order WHERE deleted=FALSE ORDER BY id DESC");
             case "supplier-supply" -> db.list("SELECT supplier_code, COUNT(1) AS bill_count, COALESCE(SUM(amount),0) AS amount FROM pu_order WHERE deleted=FALSE GROUP BY supplier_code");
@@ -352,12 +558,12 @@ public class ExtSvc implements ApplicationRunner {
             case "sales-detail" -> db.list("SELECT bill_no, customer_code, order_date, amount, status FROM sd_order WHERE deleted=FALSE ORDER BY id DESC");
             case "customer-rank" -> db.list("SELECT customer_code, COALESCE(SUM(amount),0) AS amount FROM sd_order WHERE deleted=FALSE GROUP BY customer_code ORDER BY amount DESC");
             case "sales-margin" -> db.list("""
-                    SELECT b.bill_no, b.amount AS sales_amount, COALESCE(SUM(l.amount),0) AS cost_amount,
+                    SELECT b.bill_no, b.partner_code, b.amount AS sales_amount, COALESCE(SUM(l.amount),0) AS cost_amount,
                            b.amount-COALESCE(SUM(l.amount),0) AS margin_amount
                     FROM wm_bill b LEFT JOIN wm_ledger l ON l.source_bill=b.bill_no AND l.direction='OUT'
-                    WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY b.bill_no, b.amount
+                    WHERE b.bill_type='WO' AND b.status='AUDITED' GROUP BY b.bill_no, b.partner_code, b.amount
                     """);
-            case "rebate" -> db.list("SELECT target_code, material_code, rebate_rule FROM md_price WHERE rebate_rule IS NOT NULL");
+            case "rebate" -> db.list("SELECT target_type, target_code, material_code, rebate_rule FROM md_price WHERE rebate_rule IS NOT NULL");
             case "mo-progress" -> db.list("SELECT bill_no, product_code, qty, finished_qty, inbound_qty, status FROM pr_order WHERE deleted=FALSE ORDER BY id DESC");
             case "issue-detail" -> db.list("SELECT bill_no, source_bill, warehouse_code, amount, status FROM wm_bill WHERE bill_type='MI' AND deleted=FALSE ORDER BY id DESC");
             case "prod-inbound" -> db.list("SELECT bill_no, source_bill, warehouse_code, amount, status FROM wm_bill WHERE bill_type='PI' AND deleted=FALSE ORDER BY id DESC");
@@ -365,8 +571,8 @@ public class ExtSvc implements ApplicationRunner {
             case "defect" -> db.list("SELECT material_code, inspect_type, bill_no, conclusion FROM qc_inspection WHERE deleted=FALSE AND conclusion='REJECT'");
             case "incoming-defect" -> db.list("SELECT material_code, COUNT(1) AS qty FROM qc_inspection WHERE deleted=FALSE AND inspect_type='IQ' AND conclusion='REJECT' GROUP BY material_code");
             case "worker-stat" -> db.list("SELECT worker_code, COALESCE(SUM(good_qty),0) AS good_qty, COALESCE(SUM(bad_qty),0) AS bad_qty, COALESCE(SUM(work_hours),0) AS work_hours FROM pr_work_report WHERE status='SUBMITTED' GROUP BY worker_code");
-            case "ar-detail" -> db.list("SELECT partner_code, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AR'");
-            case "ap-detail" -> db.list("SELECT partner_code, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AP'");
+            case "ar-detail" -> db.list("SELECT partner_code, direction, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AR'");
+            case "ap-detail" -> db.list("SELECT partner_code, direction, source_bill, amount, settled_amount, due_date, status FROM fi_ar_ap WHERE direction='AP'");
             case "balance" -> db.list("SELECT partner_code, direction, COALESCE(SUM(amount-settled_amount),0) AS open_amount FROM fi_ar_ap WHERE status='OPEN' GROUP BY partner_code, direction");
             default -> throw BizException.of(10001, "未知报表");
         };
@@ -426,6 +632,7 @@ public class ExtSvc implements ApplicationRunner {
             boolean overdue = row.get("planDate") != null && String.valueOf(row.get("planDate")).compareTo(today) < 0 && "OPEN".equals(row.get("status"));
             row.put("overdue", overdue ? "是" : "否");
         }
+        support.fillNames(rows);
         return rows;
     }
 
@@ -494,7 +701,7 @@ public class ExtSvc implements ApplicationRunner {
 
     public List<Map<String, Object>> loginLogs() {
         Auth.require("ADMIN");
-        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY id DESC LIMIT 100");
+        return db.list("SELECT account, success, ip, device, message, created_at FROM sys_login_log ORDER BY created_at DESC, id DESC");
     }
 
     public List<Map<String, Object>> flows() {
