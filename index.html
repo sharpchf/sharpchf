@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>天台中学信息技术练习 · 程序可视化</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231f7a4d'/><text x='8' y='12' text-anchor='middle' font-size='10' fill='white'>Py</text></svg>" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">天台中学 2026 学年第一学期 · 高一信息技术轮值练习（04）</p>
+        <h1>试卷程序交互可视化</h1>
+        <p class="subtitle">逐步执行原题程序，观察变量、数据和图形如何变化。</p>
+      </div>
+      <p class="hint">快捷键：← 上一步　→ 下一步　空格 播放/暂停</p>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="题目切换"></nav>
+
+    <main>
+      <section class="problem card" id="problem"></section>
+
+      <section class="controls card">
+        <div class="inputs" id="inputs"></div>
+        <div class="buttons">
+          <button type="button" id="btn-reset">重新开始</button>
+          <button type="button" id="btn-prev">上一步</button>
+          <button type="button" id="btn-next" class="primary">下一步</button>
+          <button type="button" id="btn-play">自动播放</button>
+          <label class="speed">
+            速度
+            <input type="range" id="speed" min="200" max="1400" step="100" value="700" />
+          </label>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span id="step-label">步骤 0 / 0</span>
+            <span id="status-label">尚未开始</span>
+          </div>
+          <div class="progress"><span id="progress-bar"></span></div>
+        </div>
+        <p class="error" id="error" hidden></p>
+      </section>
+
+      <section class="workspace">
+        <article class="card code-card">
+          <div class="card-head">
+            <h2>试卷原代码</h2>
+            <span>含原题空白</span>
+          </div>
+          <pre class="code" id="orig-code"></pre>
+        </article>
+
+        <article class="card code-card">
+          <div class="card-head">
+            <h2>逐步执行</h2>
+            <span>空白处已填入参考答案</span>
+          </div>
+          <pre class="code" id="exec-code"></pre>
+        </article>
+
+        <article class="card state-card">
+          <div class="card-head">
+            <h2>当前状态</h2>
+            <span id="line-label">未执行</span>
+          </div>
+          <p class="explain" id="explain">选择一道题后，点击“下一步”开始。</p>
+          <dl class="vars" id="vars"></dl>
+          <div class="output-box">
+            <span>输出</span>
+            <strong id="output">（尚无）</strong>
+          </div>
+        </article>
+      </section>
+
+      <section class="card viz-card">
+        <div class="card-head">
+          <h2>可视化</h2>
+          <span id="viz-caption">程序状态图</span>
+        </div>
+        <div id="viz"></div>
+      </section>
+    </main>
+
+    <footer>
+      本页为教学演示：填空题的可执行代码使用参考答案，原题空白仍完整保留。示例湿度数据按试卷表结构生成，用于演示 Pandas 流程。
+    </footer>
+
+    <script src="js/simulators.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
